@@ -1,0 +1,11 @@
+{
+  "name": "atc-ot-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Attendance and overtime calculation engine (duty roster, short leave, OT claim)",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "node build.mjs"
+  }
+}

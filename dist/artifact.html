@@ -1,0 +1,1409 @@
+<title>ATC Duty Log</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#0f1a24">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style id="page-style">@page { size: A4 portrait; margin: 12mm; }</style>
+<style>
+/* Layout: one phone column of "flight progress strips"; strip colour = turn (buff Day, blue Night, grey Off). */
+:root {
+  --bg: #e9eef2; --surface: #ffffff; --surface-2: #f4f7f9; --ink: #13202b; --muted: #5a6b79; --line: #d3dbe2;
+  --accent: #b77900; --accent-ink: #ffffff; --accent-soft: #fbefd2;
+  --day: #e8c46a; --night: #6f9fd8; --off: #c3ccd4; --other: #a98bd0;
+  --ok: #1d7f47; --ok-soft: #dff3e7; --bad: #b8322a; --bad-soft: #fbe3e1;
+  --f-display: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --r: 10px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0c141b; --surface: #142029; --surface-2: #1a2833; --ink: #e5edf3; --muted: #93a5b4;
+  --line: #263643; --accent: #f2b33d; --accent-ink: #1b1300; --accent-soft: #3a2c10;
+  --day: #b8903a; --night: #3f6fa8; --off: #4a5866; --other: #7c62a3;
+  --ok: #5fcf8e; --ok-soft: #12301f; --bad: #ff7b70; --bad-soft: #3a1714; color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #0c141b; --surface: #142029; --surface-2: #1a2833; --ink: #e5edf3; --muted: #93a5b4;
+  --line: #263643; --accent: #f2b33d; --accent-ink: #1b1300; --accent-soft: #3a2c10;
+  --day: #b8903a; --night: #3f6fa8; --off: #4a5866; --other: #7c62a3;
+  --ok: #5fcf8e; --ok-soft: #12301f; --bad: #ff7b70; --bad-soft: #3a1714; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.45 var(--f-body); margin: 0; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.bad { color: var(--bad); }
+h1, h2, h3, h4 { font-family: var(--f-display); text-wrap: balance; margin: 0; }
+h2 { font-size: 1.25rem; font-weight: 600; }
+
+.topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line);
+  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.topbar-in { max-width: 640px; margin: 0 auto; display: flex; align-items: center; gap: 8px; }
+.brand { white-space: nowrap; font-family: var(--f-display); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: .8rem; color: var(--muted); margin-right: auto; display: flex; gap: 8px; align-items: center; }
+.brand i { font-style: normal; background: var(--accent-soft); color: var(--accent); border-radius: 4px; padding: 1px 6px; letter-spacing: .04em; }
+.month-nav { display: flex; align-items: center; gap: 2px; }
+.month-nav h1 { font-size: 1.15rem; font-weight: 600; min-width: 8.5em; text-align: center; }
+.icon-btn { border: 0; background: transparent; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 1.3rem; line-height: 1; color: var(--muted); flex: none; }
+.icon-btn:hover { background: var(--surface-2); color: var(--ink); }
+.icon-btn.sm { width: 32px; height: 32px; font-size: 1.1rem; }
+
+main { max-width: 640px; margin: 0 auto; padding-block: 16px 110px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 380px) { .row2 { grid-template-columns: 1fr; } }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field > span { font-family: var(--f-display); font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+input, select { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+input[type="time"], input[type="date"] { font-family: var(--f-mono); }
+.hint { margin: 0; font-size: .88rem; color: var(--muted); }
+.link { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 600; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; min-height: 44px; }
+.seg-btn { border: 0; background: var(--surface-2); cursor: pointer; font-weight: 600; font-family: var(--f-display); font-size: 1rem; }
+.seg-btn + .seg-btn { border-left: 1px solid var(--line); }
+.seg-btn.on { background: var(--accent); color: var(--accent-ink); }
+.check { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); font-size: .92rem; min-height: 1em; }
+.check:empty { display: none; }
+.check.roster { background: var(--ok-soft); color: var(--ok); }
+.check.extra { background: var(--accent-soft); color: var(--ink); }
+.check.bad { background: var(--bad-soft); color: var(--bad); }
+.actions { display: flex; gap: 8px; justify-content: flex-end; }
+.actions.wrap { flex-wrap: wrap; }
+.actions.start { justify-content: flex-start; }
+.btn { border: 1px solid transparent; border-radius: 8px; min-height: 44px; padding: 8px 16px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); }
+.btn.ghost { background: transparent; border-color: var(--line); }
+.btn.danger { background: var(--bad); color: #fff; }
+.btn.sm { min-height: 36px; padding: 4px 12px; font-size: .9rem; }
+.actions .btn.primary { flex: 1 1 auto; }
+
+.section-h { font-size: 1rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.count { background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 0 8px; font-size: .8rem; color: var(--ink); }
+.empty { color: var(--muted); padding: 16px; border: 1px dashed var(--line); border-radius: var(--r); margin: 0; }
+
+/* strips */
+.strips, .days { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.strip, .day-row { --c: var(--off); background: var(--surface); border: 1px solid var(--line); border-left: 8px solid var(--c); border-radius: 6px; display: flex; align-items: stretch; min-width: 0; }
+.day-row { flex-direction: column; }
+.day { --c: var(--day); } .night { --c: var(--night); } .off { --c: var(--off); } .other { --c: var(--other); }
+.strip-main, .day-main { flex: 1; min-width: 0; display: grid; grid-template-columns: 3.2rem 1fr auto; gap: 10px; align-items: center; text-align: left; border: 0; background: none; padding: 10px 10px 10px 8px; cursor: pointer; }
+.s-date { display: flex; flex-direction: column; align-items: center; line-height: 1.05; border-right: 1px dashed var(--line); padding-right: 8px; }
+.s-date b { font-family: var(--f-display); font-size: 1.5rem; font-weight: 700; }
+.s-date small { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+.s-body, .d-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.s-turn { font-weight: 600; }
+.s-hrs, .d-hrs { font-weight: 500; text-align: right; display: flex; flex-direction: column; gap: 2px; align-items: flex-end; }
+.d-hrs .ot { color: var(--accent); font-size: .85rem; }
+.d-hrs .lv { color: var(--muted); font-size: .85rem; }
+.tag { font-style: normal; font-size: .72rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; border-radius: 4px; padding: 1px 6px; vertical-align: 2px; }
+.tag-roster { background: var(--ok-soft); color: var(--ok); }
+.tag-extra { background: var(--accent-soft); color: var(--accent); }
+.del-confirm { display: flex; gap: 6px; align-items: center; padding-right: 8px; }
+.strip > .icon-btn { align-self: center; margin-right: 4px; }
+.d-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.d-line.small { font-size: .88rem; }
+.chip { font-family: var(--f-mono); font-size: .8rem; font-weight: 500; min-width: 2.4em; text-align: center; border-radius: 4px; padding: 0 6px; background: var(--c); color: var(--ink); }
+.arrow { color: var(--muted); }
+.pill { align-self: flex-start; font-size: .78rem; font-weight: 600; border-radius: 99px; padding: 1px 8px; margin-top: 2px; }
+.pill-ok { background: var(--ok-soft); color: var(--ok); }
+.pill-bad { background: var(--bad-soft); color: var(--bad); }
+.day-edit { padding: 4px 12px 14px 12px; border-top: 1px dashed var(--line); padding-top: 12px; }
+.extra { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.extra legend { font-family: var(--f-mono); font-size: .85rem; padding: 0 4px; }
+
+.summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; }
+.sum-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sum-item b { font-family: var(--f-display); font-size: 1.4rem; font-weight: 700; }
+.sum-item span { font-size: .8rem; color: var(--muted); line-height: 1.2; }
+.sum-item.ok b { color: var(--ok); } .sum-item.bad b { color: var(--bad); }
+.banner { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); font-size: .92rem; }
+.banner.bad { background: var(--bad-soft); }
+.warnings { margin: 0; padding: 10px 12px 10px 28px; background: var(--bad-soft); color: var(--bad); border-radius: 8px; font-size: .9rem; }
+
+.totals h2 { margin-bottom: 8px; }
+.kv { margin: 0; display: flex; flex-direction: column; }
+.kv > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.kv > div.sub { padding-top: 0; font-size: .82rem; color: var(--muted); }
+.kv dd { margin: 0; font-weight: 500; }
+.kv .grand { border-bottom: 0; font-weight: 700; font-size: 1.15rem; }
+.kv .grand dd { color: var(--accent); font-weight: 600; }
+
+.chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.chips li { display: flex; align-items: center; gap: 2px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 99px; padding-left: 10px; font-family: var(--f-mono); font-size: .85rem; }
+.chips li.muted { padding: 4px 10px; font-family: var(--f-body); }
+.inline { display: flex; gap: 8px; align-items: center; }
+.inline input { min-width: 0; }
+.loc-list { display: flex; flex-direction: column; gap: 6px; }
+
+/* bottom tabs */
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--surface); border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
+.tab { border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 10px; color: var(--muted); font-family: var(--f-display); font-weight: 600; font-size: .8rem; letter-spacing: .04em; cursor: pointer; }
+.tab[aria-current="page"] { color: var(--accent); }
+.tab[aria-current="page"] .tab-ico { background: var(--accent-soft); }
+.tab-ico { display: grid; place-items: center; width: 52px; height: 30px; border-radius: 99px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 7; background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 99px; font-size: .92rem; max-width: calc(100% - 32px); }
+
+/* paper forms: on screen as scaled previews, in print as real A4 */
+.sheet-scroll { overflow-x: auto; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface-2); padding: 12px; }
+.sheet-wrap { display: flex; flex-direction: column; gap: 12px; width: max-content; }
+.sheet { background: #fff; color: #000; font: 11px/1.35 Arial, Helvetica, sans-serif; padding: 14mm 12mm; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.sheet.portrait { width: 186mm; }
+.sheet.landscape { width: 273mm; }
+.sheet .f-title { font: 700 14px Arial, Helvetica, sans-serif; text-align: center; margin: 0 0 6px; }
+.sheet h4 { font: 700 12px Arial, Helvetica, sans-serif; margin: 10px 0 4px; }
+.sheet p { margin: 4px 0; }
+.f-meta { display: flex; justify-content: space-between; gap: 16px; }
+.f-meta.end { justify-content: flex-end; }
+.f-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 2px 16px; margin: 6px 0; }
+.f-table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+.f-table th, .f-table td { border: 1px solid #000; padding: 2px 5px; vertical-align: top; text-align: left; }
+.f-table th { font-weight: 700; background: #eee; font-size: 10px; }
+.f-table td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.f-table tfoot td { border-left: 0; border-right: 0; border-bottom: 0; }
+.f-table.small th, .f-table.small td { font-size: 9.5px; }
+.f-sign.right { margin-left: 55%; margin-top: 10px; }
+.f-sig-line { margin-top: 18px !important; }
+.f-two { display: flex; justify-content: space-between; margin: 26px 0 10px; }
+.f-sum { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; margin: 8px 0; }
+.f-sum dl { margin: 0; }
+.f-sum dl > div { display: flex; justify-content: space-between; gap: 8px; }
+.f-sum dd { margin: 0; font-variant-numeric: tabular-nums; }
+.spaced { letter-spacing: .3em; margin-left: 2em; }
+#print-root { display: none; }
+
+@media print {
+  body { background: #fff; }
+  body::before, .topbar, main, .tabs, .toast { display: none !important; }
+  #print-root { display: block; }
+  #print-root .sheet { box-shadow: none; padding: 0; width: auto; break-after: page; }
+  #print-root .sheet:last-child { break-after: auto; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <span class="brand">Duty Log <i id="sample-flag" hidden>Example</i></span>
+    <nav class="month-nav" aria-label="Month">
+      <button class="icon-btn" id="prev-month" aria-label="Previous month">‹</button>
+      <h1 id="month-label">Month</h1>
+      <button class="icon-btn" id="next-month" aria-label="Next month">›</button>
+    </nav>
+  </div>
+</header>
+<main id="view" aria-live="polite"><p class="muted">Loading your duty log…</p></main>
+<nav class="tabs" id="tabs" aria-label="Screens"></nav>
+<div class="toast" id="toast" role="status" hidden></div>
+<div id="print-root"></div>
+<script type="module">
+// ---- src/time.js ----
+// Date and time helpers. Dates are ISO strings 'YYYY-MM-DD'; times and
+// durations are whole minutes. No time zones: everything is local wall time.
+
+const MIN_PER_DAY = 1440;
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+  'August', 'September', 'October', 'November', 'December'];
+const MONTHS_SHORT = MONTHS.map((m) => m.slice(0, 3));
+const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function dayNum(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return Date.UTC(y, m - 1, d) / 86400000;
+}
+
+function fromDayNum(n) {
+  return new Date(n * 86400000).toISOString().slice(0, 10);
+}
+
+const addDays = (iso, k) => fromDayNum(dayNum(iso) + k);
+const weekday = (iso) => new Date(dayNum(iso) * 86400000).getUTCDay(); // 0 = Sunday
+const isWeekend = (iso) => weekday(iso) === 0 || weekday(iso) === 6;
+const dayOfMonth = (iso) => Number(iso.slice(8, 10));
+
+function daysInMonth(year, month1) {
+  return new Date(Date.UTC(year, month1, 0)).getUTCDate();
+}
+
+/** '09:00' or '9:00' -> 540. Returns null for empty input. */
+function parseTime(s) {
+  if (s === null || s === undefined || s === '') return null;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(s).trim());
+  if (!m) throw new Error(`Bad time "${s}" (expected hh:mm)`);
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) throw new Error(`Bad time "${s}"`);
+  return h * 60 + min;
+}
+
+const mod = (a, n) => ((a % n) + n) % n;
+
+/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th … 21st, 22nd, 23rd … 31st */
+function ordinal(n) {
+  const t = n % 100;
+  if (t >= 11 && t <= 13) return `${n}th`;
+  return n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
+}
+
+// ---------- display formatting ----------
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/** Clock time of day: 510 -> '08:30' (pad) or '8:30'. */
+function fmtTime(min, { pad = true } = {}) {
+  if (min === null || min === undefined) return '';
+  if (min === MIN_PER_DAY) return '24:00'; // end of a turn split at month end
+  const m = mod(min, MIN_PER_DAY);
+  const h = Math.floor(m / 60);
+  return `${pad ? pad2(h) : h}:${pad2(m % 60)}`;
+}
+
+/** Duration as [h]:mm: 7050 -> '117:30', -90 -> '-1:30'. */
+function fmtDur(min) {
+  const sign = min < 0 ? '-' : '';
+  const a = Math.abs(min);
+  return `${sign}${Math.floor(a / 60)}:${pad2(a % 60)}`;
+}
+
+/** '2026-11-08' -> '08-Nov' */
+function fmtDayMon(iso) {
+  return `${iso.slice(8, 10)}-${MONTHS_SHORT[Number(iso.slice(5, 7)) - 1]}`;
+}
+
+/** '2026-11-08' -> '8-Nov-2026' */
+function fmtClaimDate(iso) {
+  return `${dayOfMonth(iso)}-${MONTHS_SHORT[Number(iso.slice(5, 7)) - 1]}-${iso.slice(0, 4)}`;
+}
+
+/** Leave days: 2 -> '2.0', 0.5 -> '0.5' */
+const fmtDays = (d) => d.toFixed(1);
+
+// ---- src/engine.js ----
+// Monthly attendance / overtime engine. Implements spec.csv sections 2–11.
+// Pure functions: no storage, no DOM. All durations are minutes.
+//
+// Input shape (test/spec-loader.js builds the November 2026 example from spec.csv).
+// Pass the whole log. To carry last month's final turn past midnight into this
+// month, also pass previousMonth: { settings, monthEnd } for last month.
+// {
+//   settings: {
+//     firstDayTurn: '2026-11-04',          // any D turn date in the month
+//     publicHolidays: ['2026-11-24'],
+//     employee: { name, epfNo, designation, costCenter, salaryScale },
+//     locations: { 'Approach Control Center': 'ATC duties at CACC', ... },
+//     otDefaults: { description: 'ATC duties at CACC', reason: 'Staff shortage' },
+//     asOf: '2026-12-02',                  // "today", for the past/future accounted check
+//   },
+//   log: [ { id, date, turn: 'Day'|'Night'|'Other', actualOn, actualOff,
+//            location, reason, remarks } ],
+//   monthEnd: {
+//     days:   { '2026-11-13': { absent: 'Leave'|'Off', slOverride: 'SL'|'SL 1/2'|'1/2 Day'|'None' } },
+//     extras: { <log entry id>: { useAs: 'OT'|'RC'|'ME'|'', replaces: '2026-11-25' } },
+//   },
+//   previousMonth: { settings, monthEnd },   // optional, for the month-end carry-over
+// }
+
+
+const SHIFTS = {
+  D: { on: 8 * 60 + 30, len: 8 * 60 },   // 08:30–16:30
+  N: { on: 16 * 60 + 30, len: 16 * 60 }, // 16:30–08:30 next day
+};
+const TURN_TO_SHIFT = { Day: 'D', Night: 'N' };
+const SHIFT_TO_TURN = { D: 'Day', N: 'Night' };
+const NORMAL_DAY_MIN = 8 * 60;
+const CYCLE = ['D', 'N', 'Off', 'Off'];
+
+const SL_LIMITS = { halfMaxMin: 30, fullMaxMin: 90, maxFull: 2, maxHalf: 3 };
+const LEAVE_DAYS = { D: 1, N: 2, halfDay: 0.5 };
+const DEFAULT_LOCATION = 'Approach Control Center';
+const OVERLAP_WARNING = "Overlaps your rostered turn – that part can't be OT";
+
+const USE_AS_LABEL = { OT: 'OT', RC: 'Roster Change', ME: 'Mutual Exchange' };
+
+/** Section 3: position in the D, N, Off, Off cycle (works before firstDay too). */
+function cycleTurn(firstDay, date) {
+  return CYCLE[mod(dayNum(date) - dayNum(firstDay), 4)];
+}
+
+/** Normalise 'Roster Change' / 'rc' / 'Mutual Exchange' / '' to 'RC' | 'ME' | 'OT'. */
+function normaliseUseAs(v) {
+  const s = String(v ?? '').trim().toLowerCase();
+  if (s === '' || s === 'ot') return 'OT';
+  if (s === 'rc' || s === 'roster change') return 'RC';
+  if (s === 'me' || s === 'mutual exchange') return 'ME';
+  throw new Error(`Unknown "Use As" value "${v}"`);
+}
+
+/** Section 5: short leave allocation for one date given what earlier dates used. */
+function autoShortLeave(shortMin, fu, ha) {
+  if (shortMin <= 0) return null;
+  if (shortMin <= SL_LIMITS.halfMaxMin) {
+    return ha < SL_LIMITS.maxHalf && fu < SL_LIMITS.maxFull ? 'SL 1/2' : '1/2 Day';
+  }
+  if (shortMin <= SL_LIMITS.fullMaxMin) {
+    return fu < SL_LIMITS.maxFull && (fu + 1 < SL_LIMITS.maxFull || ha === 0) ? 'SL' : '1/2 Day';
+  }
+  return '1/2 Day';
+}
+
+function slAllowance(full, half) {
+  const exceeded = full > SL_LIMITS.maxFull || half > SL_LIMITS.maxHalf
+    || (full === SL_LIMITS.maxFull && half > 0);
+  return exceeded ? 'EXCEEDED' : 'OK';
+}
+
+function overlapMin(a0, a1, b0, b1) {
+  return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
+}
+
+function computeMonth(input) {
+  const { settings, log = [], monthEnd = {} } = input;
+  const dayInputs = monthEnd.days || {};
+  const extraInputs = monthEnd.extras || {};
+  const holidays = new Set(settings.publicHolidays || []);
+  const locations = settings.locations || {};
+  const otDefaults = settings.otDefaults || { description: 'ATC duties at CACC', reason: 'Staff shortage' };
+  const firstDay = settings.firstDayTurn;
+  const warnings = [];
+
+  // ---- month bounds (section 2) ----
+  const year = Number(firstDay.slice(0, 4));
+  const month1 = Number(firstDay.slice(5, 7));
+  const nDays = daysInMonth(year, month1);
+  const monthStart = `${firstDay.slice(0, 7)}-01`;
+  const dates = Array.from({ length: nDays }, (_, i) => addDays(monthStart, i));
+  const lastDate = dates[nDays - 1];
+  const prevLast = addDays(monthStart, -1);              // last day of previous month
+  const inMonth = (d) => d >= monthStart && d <= lastDate;
+  // Month boundaries in absolute minutes. A turn crossing either boundary is split
+  // at midnight: each month counts only the part inside it (Rajitha, 2-Dec-2026).
+  const mStart = dayNum(monthStart) * MIN_PER_DAY;
+  const mEnd = (dayNum(lastDate) + 1) * MIN_PER_DAY;
+  const clip = (start, end) => {
+    const s = Math.max(start, mStart);
+    const e = Math.min(end, mEnd);
+    return e > s ? { start: s, end: e, minutes: e - s } : null;
+  };
+
+  // ---- roster (section 3): Absent = 'Off' removes the turn everywhere ----
+  const absentOf = (d) => dayInputs[d]?.absent || '';
+  // The cycle can restart between months, so dates before this month use the
+  // previous month's first DAY turn when it is given.
+  const prevFirstDay = input.previousMonth?.settings?.firstDayTurn || firstDay;
+  const rosteredTurn = (d) => (absentOf(d) === 'Off' ? 'Off' : cycleTurn(d < monthStart ? prevFirstDay : firstDay, d));
+  const rosterInterval = (d) => {
+    const t = rosteredTurn(d);
+    if (!SHIFTS[t]) return null;
+    const start = dayNum(d) * MIN_PER_DAY + SHIFTS[t].on;
+    return [start, start + SHIFTS[t].len];
+  };
+
+  // ---- daily log (section 4) ----
+  const rosterEntryByDate = new Map();
+  const entries = log
+    .filter((e) => inMonth(e.date))
+    .map((e) => {
+      const shift = TURN_TO_SHIFT[e.turn];
+      if (!shift && e.turn !== 'Other') throw new Error(`Entry ${e.id}: unknown turn "${e.turn}"`);
+      const std = shift ? SHIFTS[shift] : null;
+      const actualOn = parseTime(e.actualOn);
+      const actualOff = parseTime(e.actualOff);
+      if (!std && (actualOn === null || actualOff === null)) {
+        throw new Error(`Entry ${e.id}: an 'Other' turn needs both times`);
+      }
+      const signOn = actualOn ?? std.on;
+      const signOff = actualOff ?? mod(std.on + std.len, MIN_PER_DAY);
+      let dur = signOff - signOn;
+      if (dur <= 0) dur += MIN_PER_DAY;
+      const start = dayNum(e.date) * MIN_PER_DAY + signOn;
+      const end = start + dur;
+
+      let type = shift && rosteredTurn(e.date) === shift ? 'Roster' : 'Extra';
+      if (type === 'Roster') {
+        if (rosterEntryByDate.has(e.date)) type = 'Extra'; // a second entry for the same duty is extra
+        else rosterEntryByDate.set(e.date, e.id);
+      }
+
+      let overlap = 0;
+      for (const k of [-1, 0, 1]) {
+        const iv = rosterInterval(addDays(e.date, k));
+        if (iv) overlap += overlapMin(start, end, iv[0], iv[1]);
+      }
+
+      return {
+        id: e.id, date: e.date, turn: e.turn, shift: shift || null,
+        signOn, signOff, start, end, minutes: dur, type,
+        location: e.location || DEFAULT_LOCATION,
+        reason: e.reason || '', remarks: e.remarks || '',
+        overlapMin: type === 'Extra' ? overlap : 0,
+        warning: type === 'Extra' && overlap > 0 ? OVERLAP_WARNING : null,
+      };
+    })
+    .sort((a, b) => a.start - b.start);
+
+  const entryById = new Map(entries.map((e) => [e.id, e]));
+
+  // ---- extra turns: OT vs RC vs ME (section 5) ----
+  const extras = entries.filter((e) => e.type === 'Extra').map((e) => {
+    const inp = extraInputs[e.id] || {};
+    const useAs = normaliseUseAs(inp.useAs);
+    const replaces = useAs === 'OT' ? null : (inp.replaces || null);
+    // An OT turn overlapping a rostered turn earns nothing (it can only be an entry mistake).
+    const counts = useAs !== 'OT' || e.overlapMin === 0;
+    const part = counts ? clip(e.start, e.end) : null; // part inside this month
+    const inMonthMin = part ? part.minutes : 0;
+    return {
+      ...e, useAs, useAsInput: inp.useAs || '', replaces, part,
+      otMinutes: useAs === 'OT' ? inMonthMin : 0,
+      normalMinutes: useAs === 'OT' ? 0 : inMonthMin,
+      claimDescription: useAs === 'OT' ? 'OT'
+        : replaces ? `${useAs} for ${ordinal(dayOfMonth(replaces))}` : useAs,
+    };
+  });
+
+  const replacedBy = new Map(); // duty date -> extra
+  for (const x of extras) {
+    if (!x.replaces) continue;
+    if (!inMonth(x.replaces) || !SHIFTS[rosteredTurn(x.replaces)]) {
+      warnings.push({ date: x.date, entryId: x.id, message: `${x.useAs} replaces ${x.replaces}, which is not a D/N duty turn this month` });
+      continue;
+    }
+    if (replacedBy.has(x.replaces)) {
+      warnings.push({ date: x.date, entryId: x.id, message: `${fmtDayMon(x.replaces)} is already replaced by another turn` });
+      continue;
+    }
+    replacedBy.set(x.replaces, x);
+  }
+  for (const x of extras) if (x.warning) warnings.push({ date: x.date, entryId: x.id, message: x.warning });
+
+  /** The worked rostered duty on a date (any month), or null if on leave / replaced / not a duty. */
+  const workedDuty = (date) => {
+    const t = rosteredTurn(date);
+    if (!SHIFTS[t] || absentOf(date) === 'Leave' || replacedBy.has(date)) return null;
+    const re = entryById.get(rosterEntryByDate.get(date)) || null;
+    const sh = SHIFTS[t];
+    const on = re ? re.signOn : sh.on;
+    const off = re ? re.signOff : mod(sh.on + sh.len, MIN_PER_DAY);
+    const start = dayNum(date) * MIN_PER_DAY + on;
+    return { turn: t, rosterEntry: re, on, off, start, end: start + mod(off - on, MIN_PER_DAY) };
+  };
+
+  // ---- carry-over across month end ----
+  // carryOut: parts of turns that start on this month's last day and run past
+  // midnight. Next month receives them as carryIn (from 00:00 on the 1st).
+  const carryOut = [];
+  const lastDuty = workedDuty(lastDate);
+  if (lastDuty && lastDuty.end > mEnd) {
+    carryOut.push({ kind: 'duty', date: lastDate, turn: SHIFT_TO_TURN[lastDuty.turn],
+      part: { start: mEnd, end: lastDuty.end, minutes: lastDuty.end - mEnd }, normalMin: lastDuty.end - mEnd, extraMin: 0 });
+  }
+  for (const x of extras) {
+    if (x.date !== lastDate || x.end <= mEnd || !(x.useAs !== 'OT' || x.overlapMin === 0)) continue;
+    const m = x.end - mEnd;
+    carryOut.push({
+      kind: x.useAs === 'OT' ? 'ot' : x.useAs.toLowerCase(), date: lastDate, turn: x.turn,
+      part: { start: mEnd, end: x.end, minutes: m },
+      normalMin: x.useAs === 'OT' ? 0 : m, extraMin: x.useAs === 'OT' ? m : 0,
+      extra: { location: x.location, reason: x.reason, claimDescription: x.claimDescription },
+    });
+  }
+  let carryIn = [];
+  if (input.previousMonth) {
+    carryIn = computeMonth({ ...input.previousMonth, log, previousMonth: undefined }).carryOut;
+  } else if (log.some((e) => e.date === prevLast)) {
+    warnings.push({ date: monthStart, message: `Last month's settings were not given, so nothing from ${fmtDayMon(prevLast)} is carried over` });
+  }
+  const carryInText = (c) => `${fmtDur(c.part.minutes)} carried over from ${fmtDayMon(prevLast)} ${c.turn.toLowerCase()}`;
+
+  // ---- per-date rows (sections 6–9) ----
+  let fu = 0; // full SL used so far
+  let ha = 0; // 30-min SL used so far
+  let halfDays = 0;
+  const days = dates.map((date) => {
+    const cyc = cycleTurn(firstDay, date);
+    const rostered = rosteredTurn(date);
+    const absent = absentOf(date);
+    const isDuty = !!SHIFTS[rostered];
+    const onLeave = isDuty && absent === 'Leave';
+    const replaced = isDuty ? replacedBy.get(date) || null : null;
+    const dayExtras = extras.filter((x) => x.date === date);
+    const otMin = dayExtras.reduce((s, x) => s + x.otMinutes, 0);
+    const rcme = dayExtras.filter((x) => x.useAs !== 'OT');
+    const rcmeMin = rcme.reduce((s, x) => s + x.normalMinutes, 0);
+    const duty = isDuty ? workedDuty(date) : null;
+    const rosterEntry = duty?.rosterEntry || null;
+    const worked = !!duty;
+    const dayCarry = date === monthStart ? carryIn : [];
+
+    // Turn Worked
+    let turnWorked;
+    if (absent === 'Off') turnWorked = 'Off';
+    else if (replaced) turnWorked = `Off (${replaced.useAs})`;
+    else if (!isDuty && otMin > 0) turnWorked = 'OT';
+    else if (!isDuty && rcmeMin > 0) turnWorked = rcme[0].useAs;
+    else turnWorked = rostered;
+
+    // Hours for the rostered duty: logged times if any, else scheduled times
+    let signOn = null;
+    let signOff = null;
+    let rosteredNormal = 0;
+    if (worked) {
+      rosteredNormal = clip(duty.start, duty.end)?.minutes || 0;
+      if (rosterEntry) { signOn = duty.on; signOff = duty.off; }
+    }
+
+    // Short leave (section 7) on worked duty turns with a log entry
+    let shortMin = 0;
+    if (worked && rosterEntry) {
+      const sh = SHIFTS[rostered];
+      const late = mod(signOn - sh.on, MIN_PER_DAY);
+      const early = mod(mod(sh.on + sh.len, MIN_PER_DAY) - signOff, MIN_PER_DAY);
+      shortMin = (late > 720 ? 0 : late) + (early > 720 ? 0 : early);
+    }
+    const slAuto = autoShortLeave(shortMin, fu, ha);
+    const slOverride = dayInputs[date]?.slOverride || '';
+    const slFinal = slOverride ? (slOverride === 'None' ? null : slOverride) : slAuto;
+    if (slFinal === 'SL') fu += 1;
+    else if (slFinal === 'SL 1/2') ha += 1;
+    else if (slFinal === '1/2 Day') halfDays += 1;
+
+    // Leave (section 8)
+    const leaveDays = (onLeave ? LEAVE_DAYS[rostered] : 0) + (slFinal === '1/2 Day' ? LEAVE_DAYS.halfDay : 0);
+
+    // Description
+    let description;
+    if (replaced) {
+      const wt = replaced.turn === 'Other' ? 'turn' : replaced.turn.toLowerCase();
+      description = `${replaced.useAs} – worked ${ordinal(dayOfMonth(replaced.date))} ${wt}`;
+    } else {
+      const parts = dayCarry.map(carryInText);
+      if (onLeave) parts.push('Leave');
+      if (slFinal) parts.push(slFinal);
+      if (worked && rosterEntry?.remarks) parts.push(rosterEntry.remarks);
+      for (const x of rcme) {
+        parts.push(`+ ${x.useAs} turn (${x.replaces ? x.claimDescription : 'pick the turn it replaces'})`);
+      }
+      if (turnWorked === 'OT') parts.push('OT');
+      description = parts.join(', ');
+    }
+
+    // Turn accounted for? (section 9)
+    let accounted = '';
+    if (rcme.some((x) => !x.replaces)) accounted = '✗ Pick turn it replaces';
+    else if (SHIFTS[cyc]) {
+      if (replaced) accounted = `✓ ${replaced.useAs}`;
+      else if (absent === 'Off') accounted = '✓ Off (roster change)';
+      else if (onLeave) accounted = '✓ Leave';
+      else if (rosterEntry) accounted = slFinal ? `✓ Worked + ${slFinal}` : '✓ Worked';
+      else if (settings.asOf && date < settings.asOf) accounted = '✗ Not accounted for';
+    }
+
+    return {
+      date, weekday: WEEKDAYS_SHORT[weekday(date)], cycleTurn: cyc, rostered, turnWorked, absent,
+      signOn, signOff,
+      extras: dayExtras.map((x) => x.id),
+      extraTurnText: dayExtras.map((x) => `${x.turn} ${fmtTime(x.signOn)}–${fmtTime(x.signOff)}`).join('; '),
+      useAsText: dayExtras.map((x) => (x.useAsInput ? USE_AS_LABEL[x.useAs] : '')).join('; '),
+      replacesText: dayExtras.map((x) => (x.replaces ? `${fmtDayMon(x.replaces)} ${SHIFT_TO_TURN[rosteredTurn(x.replaces)]}` : '')).join('; '),
+      rosteredNormalMin: rosteredNormal,
+      carryInNormalMin: dayCarry.reduce((s, c) => s + c.normalMin, 0),
+      carryInOtMin: dayCarry.reduce((s, c) => s + c.extraMin, 0),
+      normalMin: rosteredNormal + rcmeMin + dayCarry.reduce((s, c) => s + c.normalMin, 0),
+      otMin: otMin + dayCarry.reduce((s, c) => s + c.extraMin, 0),
+      shortMin, slAuto, slOverride, slFinal, leaveDays, description, accounted,
+      rosterEntryId: rosterEntry?.id || null,
+      remarks: worked && rosterEntry ? rosterEntry.remarks : '',
+    };
+  });
+
+  // ---- claim form (section 10) ----
+  // from/to are minutes from midnight of the row's date; a split turn ends at 1440 (24:00).
+  const rowTimes = (part, date) => {
+    const base = dayNum(date) * MIN_PER_DAY;
+    return { from: part.start - base, to: part.end >= mEnd ? part.end - base : mod(part.end - base, MIN_PER_DAY) };
+  };
+  const rows = [];
+  for (const c of carryIn) {
+    rows.push({
+      date: monthStart, from: 0, to: c.part.end - mStart, start: c.part.start,
+      normalMin: c.normalMin, extraMin: c.extraMin, kind: c.kind, carriedOver: true,
+      description: c.kind === 'duty' ? `Continued from ${ordinal(dayOfMonth(prevLast))}`
+        : `${c.extra.claimDescription}, continued from ${ordinal(dayOfMonth(prevLast))}`,
+    });
+  }
+  for (const d of days) {
+    if (!d.rosteredNormalMin) continue;
+    const duty = workedDuty(d.date);
+    const part = clip(duty.start, duty.end);
+    rows.push({
+      date: d.date, ...rowTimes(part, d.date), start: part.start,
+      normalMin: d.rosteredNormalMin, extraMin: 0, kind: 'duty',
+      description: [d.slFinal, d.remarks].filter(Boolean).join(', '),
+    });
+  }
+  for (const x of extras) {
+    if (!x.part) continue; // fully overlapping OT is not claimable
+    rows.push({
+      date: x.date, ...rowTimes(x.part, x.date), start: x.part.start,
+      normalMin: x.normalMinutes, extraMin: x.otMinutes,
+      kind: x.useAs === 'OT' ? 'ot' : x.useAs.toLowerCase(),
+      description: x.claimDescription, entryId: x.id,
+    });
+  }
+  rows.sort((a, b) => a.start - b.start);
+
+  const otRows = rows.filter((r) => r.extraMin > 0);
+  const sectionB = otRows.map((r) => ({
+    date: r.date, from: r.from, to: r.to, minutes: r.extraMin, lieuLeave: '',
+    description: r.carriedOver ? r.description : 'OT',
+  }));
+
+  const weekends = dates.filter(isWeekend).length;
+  const publicHolidays = dates.filter((d) => holidays.has(d) && !isWeekend(d)).length;
+  const leaveDays = days.reduce((s, d) => s + d.leaveDays, 0);
+  const totals = computeTotals({
+    daysInMonth: nDays, weekends, publicHolidays, leaveDays,
+    normalMin: rows.reduce((s, r) => s + r.normalMin, 0),
+    extraMin: rows.reduce((s, r) => s + r.extraMin, 0),
+  });
+
+  // ---- OT work register (section 11) ----
+  const register = otRows.map((r) => {
+    const x = r.carriedOver ? carryIn.find((c) => c.part.start === r.start).extra : extras.find((e) => e.id === r.entryId);
+    const d1 = dayOfMonth(r.date);
+    const d2 = d1 + (r.to <= r.from ? 1 : 0); // overnight within the month: next day
+    const commenced = `${d1} ${fmtTime(r.from)}`;
+    const ended = `${d2} ${fmtTime(r.to)}`;
+    return {
+      date: r.date,
+      descriptionOfWork: locations[x.location] || otDefaults.description,
+      reason: x.reason || otDefaults.reason,
+      hoursText: `${commenced} to ${ended}`,
+      commenced, ended, minutes: r.extraMin, carriedOver: !!r.carriedOver,
+    };
+  });
+
+  return {
+    month: { year, month: month1, label: `${MONTHS[month1 - 1]} ${year}`, start: monthStart, end: lastDate, days: nDays },
+    employee: settings.employee || {},
+    entries, extras, carryIn, carryOut, days,
+    shortLeave: { full: fu, half: ha, halfDays, allowance: slAllowance(fu, ha) },
+    claim: { title: `Duty turns for the Month of ${MONTHS[month1 - 1]} ${year}`, rows, sectionB, sectionBTotalMin: sectionB.reduce((s, r) => s + r.minutes, 0), totals },
+    register,
+    warnings,
+  };
+}
+
+/** Section 10 totals. Exported separately so month totals can be checked on their own. */
+function computeTotals({ daysInMonth: nDays, weekends, publicHolidays, leaveDays, normalMin, extraMin }) {
+  const totalOffDays = weekends + publicHolidays + leaveDays;
+  const requiredMin = Math.round((nDays - totalOffDays) * NORMAL_DAY_MIN);
+  const workedMin = normalMin + extraMin;
+  const excessMin = workedMin - requiredMin - extraMin;
+  return {
+    weekends, publicHolidays, leaveDays, totalOffDays,
+    requiredMin, normalMin, extraMin, workedMin, excessMin,
+    totalOtMin: excessMin + extraMin,
+  };
+}
+
+// ---- app/sample.js ----
+// Example data: the spec's November 2026 test case (section 13) with a placeholder
+// name, so a first-time viewer sees the app working. "Start fresh" in Settings clears it.
+
+function sampleState() {
+  const L = (id, date, turn, actualOn = null) => ({
+    id, date, turn, actualOn, actualOff: null, location: 'Approach Control Center', reason: '', remarks: '',
+  });
+  return {
+    version: 1,
+    isSample: true,
+    employee: {
+      name: 'Sample Controller', epfNo: '0000', designation: 'Air Traffic Controller',
+      costCenter: '', salaryScale: '', employer: '',
+      otParticulars: 'Air Traffic Control duties at Colombo Approach Control Center',
+    },
+    locations: [
+      { name: 'Approach Control Center', desc: 'ATC duties at CACC' },
+      { name: 'Tower', desc: 'ATC duties at Tower' },
+      { name: 'PANS-OPS Office', desc: 'PANS-OPS duties' },
+      { name: 'Meeting', desc: 'Meeting' },
+      { name: 'Training', desc: 'Training' },
+      { name: 'Simulator', desc: 'Simulator duties' },
+      { name: 'Other', desc: 'Other duties' },
+    ],
+    otDefaults: { description: 'ATC duties at CACC', reason: 'Staff shortage' },
+    months: {
+      '2026-11': {
+        firstDayTurn: '2026-11-04',
+        publicHolidays: ['2026-11-24'],
+        monthEnd: {
+          days: {
+            '2026-11-13': { absent: 'Leave' }, '2026-11-16': { absent: 'Leave' }, '2026-11-17': { absent: 'Leave' },
+            '2026-11-20': { absent: 'Leave' }, '2026-11-21': { absent: 'Leave' },
+          },
+          extras: {
+            s6: { useAs: 'RC', replaces: '2026-11-25' },
+            s8: { useAs: 'OT' },
+            s10: { useAs: 'RC', replaces: '2026-11-12' },
+          },
+        },
+      },
+    },
+    log: [
+      L('s1', '2026-11-01', 'Night'), L('s2', '2026-11-04', 'Day'), L('s3', '2026-11-05', 'Day', '09:00'),
+      L('s4', '2026-11-05', 'Night'), L('s5', '2026-11-08', 'Day', '10:00'), L('s6', '2026-11-08', 'Night'),
+      L('s7', '2026-11-09', 'Night'), L('s8', '2026-11-10', 'Day'), L('s9', '2026-11-22', 'Night', '19:30'),
+      L('s10', '2026-11-23', 'Day'), L('s11', '2026-11-24', 'Day', '09:30'), L('s12', '2026-11-28', 'Day'),
+      L('s13', '2026-11-28', 'Night'), L('s14', '2026-11-29', 'Night'),
+    ],
+    ui: { month: '2026-11', tab: 'log' },
+  };
+}
+
+// ---- app/app.js ----
+// Duty Log app: screens on top of src/engine.js. Data stays in this browser
+// (localStorage) unless the user exports a backup.
+
+
+
+const KEY = 'atc-duty-log-v1';
+const PREVIEW = (() => { try { return window.self !== window.top; } catch { return true; } })();
+
+// ---------- state ----------
+
+function blankState() {
+  const s = sampleState();
+  return {
+    ...s, isSample: false,
+    employee: { name: '', epfNo: '', designation: '', costCenter: '', salaryScale: '', employer: '', otParticulars: s.employee.otParticulars },
+    months: {}, log: [], ui: { month: todayIso().slice(0, 7), tab: 'log' },
+  };
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return JSON.parse(raw);
+  } catch { /* storage unavailable */ }
+  return null;
+}
+let S = load() || sampleState();
+let storageOk = true;
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); storageOk = true; } catch { storageOk = false; }
+}
+
+function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+const monthKeyOf = (iso) => iso.slice(0, 7);
+const monthLabel = (key) => `${MONTHS[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
+function shiftMonth(key, k) {
+  let y = Number(key.slice(0, 4));
+  let m = Number(key.slice(5, 7)) + k;
+  while (m < 1) { m += 12; y--; }
+  while (m > 12) { m -= 12; y++; }
+  return `${y}-${String(m).padStart(2, '0')}`;
+}
+function monthRec(key, create = false) {
+  if (!S.months[key] && create) S.months[key] = { firstDayTurn: '', publicHolidays: [], monthEnd: { days: {}, extras: {} } };
+  const m = S.months[key];
+  if (m) { m.monthEnd ||= { days: {}, extras: {} }; m.monthEnd.days ||= {}; m.monthEnd.extras ||= {}; m.publicHolidays ||= []; }
+  return m;
+}
+
+/** First DAY turn for a month: as set, else continue last month's cycle (flagged as a guess). */
+function firstDayFor(key) {
+  const m = S.months[key];
+  if (m?.firstDayTurn) return { date: m.firstDayTurn, guessed: false };
+  const prev = S.months[shiftMonth(key, -1)];
+  if (prev?.firstDayTurn) {
+    const start = `${key}-01`;
+    for (let i = 0; i < 4; i++) {
+      const d = addDays(start, i);
+      if (cycleTurn(prev.firstDayTurn, d) === 'D') return { date: d, guessed: true };
+    }
+  }
+  return null;
+}
+
+function settingsFor(key) {
+  const fd = firstDayFor(key);
+  if (!fd) return null;
+  const m = S.months[key] || {};
+  return {
+    firstDayTurn: fd.date,
+    publicHolidays: m.publicHolidays || [],
+    employee: S.employee,
+    locations: Object.fromEntries(S.locations.map((l) => [l.name, l.desc])),
+    otDefaults: S.otDefaults,
+    asOf: todayIso(),
+  };
+}
+
+function inputFor(key, extraLog = []) {
+  const settings = settingsFor(key);
+  if (!settings) return null;
+  const prevKey = shiftMonth(key, -1);
+  const prevSettings = S.months[prevKey]?.firstDayTurn ? settingsFor(prevKey) : null;
+  return {
+    settings,
+    log: [...S.log, ...extraLog],
+    monthEnd: monthRec(key)?.monthEnd || { days: {}, extras: {} },
+    previousMonth: prevSettings ? { settings: prevSettings, monthEnd: monthRec(prevKey).monthEnd } : undefined,
+  };
+}
+
+function compute(key, extraLog) {
+  const input = inputFor(key, extraLog);
+  if (!input) return { error: 'noFirstDay' };
+  try { return { result: computeMonth(input) }; } catch (e) { return { error: e.message }; }
+}
+
+// ---------- helpers ----------
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (sel, root = document) => root.querySelector(sel);
+const hrs = (m) => (m ? fmtDur(m) : '–');
+const TURN_CLASS = { D: 'day', N: 'night', Off: 'off' };
+const turnName = { D: 'Day', N: 'Night', Off: 'Off' };
+const weekdayShort = (iso) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(dayNum(iso) * 864e5).getUTCDay()];
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
+}
+function uid() { return `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; }
+
+// ---------- log screen ----------
+
+let form = null;
+function newForm(date = todayIso()) {
+  return { id: null, date, turn: 'Day', actualOn: '', actualOff: '', location: S.locations[0]?.name || 'Approach Control Center', reason: '', remarks: '', showTimes: false };
+}
+
+function draftEntry() {
+  return {
+    id: '__draft', date: form.date, turn: form.turn, actualOn: form.actualOn || null, actualOff: form.actualOff || null,
+    location: form.location, reason: form.reason, remarks: form.remarks,
+  };
+}
+
+function draftCheck() {
+  if (!form.date) return { text: 'Pick a date.' };
+  if (form.turn === 'Other' && (!form.actualOn || !form.actualOff)) return { text: 'Enter both times for an Other turn.' };
+  const key = monthKeyOf(form.date);
+  const others = S.log.filter((e) => e.id !== form.id);
+  const saveLog = S.log;
+  S.log = others;
+  const { result, error } = compute(key, [draftEntry()]);
+  S.log = saveLog;
+  if (error === 'noFirstDay') return { text: `Set the first DAY turn for ${monthLabel(key)} in Settings to see how this turn counts.` };
+  if (error) return { text: error, bad: true };
+  const e = result.entries.find((x) => x.id === '__draft');
+  const d = result.days.find((x) => x.date === form.date);
+  if (!e) return { text: '' };
+  const rost = `Rostered ${turnName[d.rostered] || d.rostered}`;
+  if (e.type === 'Roster') return { text: `${rost} · counts as your rostered turn · ${fmtDur(e.minutes)}`, kind: 'roster' };
+  if (e.warning) return { text: `${rost} · ${e.warning}`, bad: true, kind: 'extra' };
+  return { text: `${rost} · extra turn, OT by default · ${fmtDur(e.minutes)}`, kind: 'extra' };
+}
+
+function renderLog(res, key) {
+  if (!form) form = newForm(monthKeyOf(todayIso()) === key ? todayIso() : `${key}-01`);
+  const chk = draftCheck();
+  const entries = S.log.filter((e) => monthKeyOf(e.date) === key)
+    .sort((a, b) => (b.date + (b.turn === 'Night' ? 'b' : 'a')).localeCompare(a.date + (a.turn === 'Night' ? 'b' : 'a')));
+  const byId = new Map((res.result?.entries || []).map((e) => [e.id, e]));
+  const locOpts = S.locations.map((l) => `<option ${l.name === form.location ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
+  return `
+  <section class="card entry" aria-labelledby="entry-h">
+    <h2 id="entry-h">${form.id ? 'Edit turn' : 'Log a turn'}</h2>
+    <form id="entry-form" class="stack" novalidate>
+      <div class="row2">
+        <label class="field"><span>Date</span><input id="f-date" type="date" value="${esc(form.date)}" required></label>
+        <div class="field"><span>Turn</span>
+          <div class="seg" role="radiogroup" aria-label="Turn">
+            ${['Day', 'Night', 'Other'].map((t) => `<button type="button" role="radio" aria-checked="${form.turn === t}" class="seg-btn ${form.turn === t ? 'on' : ''}" data-turn="${t}">${t}</button>`).join('')}
+          </div>
+        </div>
+      </div>
+      <p class="hint">${form.turn === 'Day' ? 'Std 08:30 – 16:30' : form.turn === 'Night' ? 'Std 16:30 – 08:30 next day · use the sign-on date' : 'Type both times'}</p>
+      ${form.turn !== 'Other' && !form.showTimes && !form.actualOn && !form.actualOff
+        ? '<button type="button" class="link" id="f-show-times">Signed on or off at a different time?</button>'
+        : `<div class="row2">
+            <label class="field"><span>Actual sign-on</span><input id="f-on" type="time" value="${esc(form.actualOn)}"></label>
+            <label class="field"><span>Actual sign-off</span><input id="f-off" type="time" value="${esc(form.actualOff)}"></label>
+          </div>`}
+      <label class="field"><span>Location</span><select id="f-loc">${locOpts}</select></label>
+      <div class="row2">
+        <label class="field"><span>Reason for OT</span><input id="f-reason" type="text" value="${esc(form.reason)}" placeholder="${esc(S.otDefaults.reason)}"></label>
+        <label class="field"><span>Remarks</span><input id="f-remarks" type="text" value="${esc(form.remarks)}"></label>
+      </div>
+      <p class="check ${chk.bad ? 'bad' : ''} ${chk.kind || ''}" id="f-check" aria-live="polite">${esc(chk.text)}</p>
+      <div class="actions">
+        ${form.id ? '<button type="button" class="btn ghost" id="f-cancel">Cancel</button>' : ''}
+        <button type="submit" class="btn primary">${form.id ? 'Save changes' : 'Save turn'}</button>
+      </div>
+    </form>
+  </section>
+  <section aria-labelledby="list-h">
+    <h2 class="section-h" id="list-h">Logged in ${monthLabel(key)} <span class="count">${entries.length}</span></h2>
+    ${entries.length ? `<ul class="strips">${entries.map((e) => {
+      const x = byId.get(e.id);
+      const on = x ? fmtTime(x.signOn) : e.actualOn || '';
+      const off = x ? fmtTime(x.signOff) : e.actualOff || '';
+      const cls = e.turn === 'Day' ? 'day' : e.turn === 'Night' ? 'night' : 'other';
+      return `<li class="strip ${cls}">
+        <button class="strip-main" data-edit="${esc(e.id)}" aria-label="Edit ${esc(fmtDayMon(e.date))} ${esc(e.turn)}">
+          <span class="s-date"><b>${dayOfMonth(e.date)}</b><small>${weekdayShort(e.date)}</small></span>
+          <span class="s-body"><span class="s-turn">${esc(e.turn)}${x ? ` <em class="tag ${x.type === 'Roster' ? 'tag-roster' : 'tag-extra'}">${x.type}</em>` : ''}</span>
+            <span class="mono">${esc(on)}–${esc(off)}</span>
+            ${e.remarks ? `<small class="muted">${esc(e.remarks)}</small>` : ''}
+            ${x?.warning ? `<small class="bad">${esc(x.warning)}</small>` : ''}</span>
+          <span class="s-hrs mono">${x ? fmtDur(x.minutes) : ''}</span>
+        </button>
+        ${pendingDelete === e.id
+          ? `<span class="del-confirm"><button class="btn danger sm" data-del-yes="${esc(e.id)}">Delete</button><button class="btn ghost sm" data-del-no>Keep</button></span>`
+          : `<button class="icon-btn" data-del="${esc(e.id)}" aria-label="Delete this turn">×</button>`}
+      </li>`;
+    }).join('')}</ul>` : `<p class="empty">No turns logged for ${monthLabel(key)} yet. Each time you sign off, add the turn above.</p>`}
+  </section>`;
+}
+let pendingDelete = null;
+
+function bindLog() {
+  const f = $('#entry-form');
+  if (!f) return;
+  const sync = () => {
+    form.date = $('#f-date').value;
+    form.actualOn = $('#f-on')?.value ?? form.actualOn;
+    form.actualOff = $('#f-off')?.value ?? form.actualOff;
+    form.location = $('#f-loc').value;
+    form.reason = $('#f-reason').value;
+    form.remarks = $('#f-remarks').value;
+    const chk = draftCheck();
+    const el = $('#f-check');
+    el.textContent = chk.text; el.className = `check ${chk.bad ? 'bad' : ''} ${chk.kind || ''}`;
+  };
+  f.addEventListener('input', sync);
+  f.addEventListener('change', sync);
+  f.querySelectorAll('[data-turn]').forEach((b) => b.addEventListener('click', () => { sync(); form.turn = b.dataset.turn; render(); }));
+  $('#f-show-times')?.addEventListener('click', () => { sync(); form.showTimes = true; render(); $('#f-on')?.focus(); });
+  $('#f-cancel')?.addEventListener('click', () => { form = null; render(); });
+  f.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    sync();
+    if (!form.date) return toast('Pick a date first');
+    if (form.turn === 'Other' && (!form.actualOn || !form.actualOff)) return toast('Enter both times for an Other turn');
+    try { parseTime(form.actualOn); parseTime(form.actualOff); } catch { return toast('Times must be hh:mm'); }
+    const rec = {
+      id: form.id || uid(), date: form.date, turn: form.turn, actualOn: form.actualOn || null, actualOff: form.actualOff || null,
+      location: form.location, reason: form.reason.trim(), remarks: form.remarks.trim(),
+    };
+    const i = S.log.findIndex((e) => e.id === rec.id);
+    if (i >= 0) S.log[i] = rec; else S.log.push(rec);
+    S.ui.month = monthKeyOf(rec.date);
+    monthRec(S.ui.month, true);
+    const wasEdit = !!form.id;
+    form = newForm(rec.date);
+    save(); render();
+    toast(wasEdit ? 'Turn updated' : `${rec.turn} turn saved for ${fmtDayMon(rec.date)}`);
+  });
+  document.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
+    const e = S.log.find((x) => x.id === b.dataset.edit);
+    form = { ...newForm(), ...e, actualOn: e.actualOn || '', actualOff: e.actualOff || '', showTimes: !!(e.actualOn || e.actualOff) };
+    render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  }));
+  document.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => { pendingDelete = b.dataset.del; render(); }));
+  document.querySelectorAll('[data-del-no]').forEach((b) => b.addEventListener('click', () => { pendingDelete = null; render(); }));
+  document.querySelectorAll('[data-del-yes]').forEach((b) => b.addEventListener('click', () => {
+    S.log = S.log.filter((e) => e.id !== b.dataset.delYes);
+    for (const m of Object.values(S.months)) delete m.monthEnd?.extras?.[b.dataset.delYes];
+    pendingDelete = null; save(); render(); toast('Turn deleted');
+  }));
+}
+
+// ---------- month review ----------
+
+let openDay = null;
+function renderMonth(res, key) {
+  if (res.error) return needFirstDay(key, res.error);
+  const r = res.result;
+  const fd = firstDayFor(key);
+  const missing = r.days.filter((d) => d.accounted.startsWith('✗'));
+  const sl = r.shortLeave;
+  const dutyOpts = r.days.filter((d) => SHIFTS[d.rostered])
+    .map((d) => ({ value: d.date, label: `${fmtDayMon(d.date)} ${turnName[d.rostered]}` }));
+  return `
+  ${fd.guessed ? `<p class="banner">This month's roster is assumed to continue last month's cycle (first Day turn ${fmtDayMon(fd.date)}). <button class="link" data-goto="settings">Confirm in Settings</button></p>` : ''}
+  <section class="summary card">
+    <div class="sum-item ${missing.length ? 'bad' : 'ok'}"><b>${missing.length ? missing.length : '✓'}</b><span>${missing.length ? 'turns to sort out' : 'all turns accounted for'}</span></div>
+    <div class="sum-item ${sl.allowance === 'OK' ? '' : 'bad'}"><b>${sl.full} + ${sl.half}</b><span>full + 30-min SL · ${sl.allowance}</span></div>
+    <div class="sum-item"><b class="mono">${fmtDur(r.claim.totals.totalOtMin)}</b><span>OT to claim</span></div>
+  </section>
+  ${r.warnings.length ? `<ul class="warnings">${r.warnings.map((w) => `<li>${esc(fmtDayMon(w.date))}: ${esc(w.message)}</li>`).join('')}</ul>` : ''}
+  <p class="hint">Tap a day to mark leave, change short leave, or say how an extra turn is used.</p>
+  <ol class="days">
+    ${r.days.map((d) => {
+      const extras = r.extras.filter((x) => x.date === d.date);
+      const open = openDay === d.date;
+      const status = d.accounted ? `<span class="pill ${d.accounted.startsWith('✗') ? 'pill-bad' : 'pill-ok'}">${esc(d.accounted)}</span>` : '';
+      const ph = (S.months[key]?.publicHolidays || []).includes(d.date);
+      return `<li class="day-row ${TURN_CLASS[d.rostered] || 'off'} ${open ? 'open' : ''}">
+        <button class="day-main" data-day="${d.date}" aria-expanded="${open}">
+          <span class="s-date"><b>${dayOfMonth(d.date)}</b><small>${d.weekday}${ph ? ' · PH' : ''}</small></span>
+          <span class="d-body">
+            <span class="d-line"><span class="chip ${TURN_CLASS[d.rostered] || 'off'}">${d.rostered}</span>
+              ${d.turnWorked !== d.rostered ? `<span class="arrow" aria-label="worked as">→</span><b>${esc(d.turnWorked)}</b>` : ''}
+              ${d.signOn !== null ? `<span class="mono muted">${fmtTime(d.signOn)}–${fmtTime(d.signOff)}</span>` : ''}</span>
+            ${d.extraTurnText ? `<span class="d-line small">+ ${esc(d.extraTurnText)}</span>` : ''}
+            ${d.description ? `<span class="d-line small muted">${esc(d.description)}</span>` : ''}
+            ${status}
+          </span>
+          <span class="d-hrs mono"><span>${hrs(d.normalMin)}</span>${d.otMin ? `<span class="ot">OT ${fmtDur(d.otMin)}</span>` : ''}${d.leaveDays ? `<span class="lv">${fmtDays(d.leaveDays)} d</span>` : ''}</span>
+        </button>
+        ${open ? `<div class="day-edit stack">
+          ${SHIFTS[d.cycleTurn] ? `<label class="field"><span>Absent</span>
+            <select data-absent="${d.date}">
+              <option value="" ${!d.absent ? 'selected' : ''}>No</option>
+              <option value="Leave" ${d.absent === 'Leave' ? 'selected' : ''}>Leave (missed turn, leave charged)</option>
+              <option value="Off" ${d.absent === 'Off' ? 'selected' : ''}>Off (turn taken off the roster)</option>
+            </select></label>` : ''}
+          ${d.rosterEntryId || d.slOverride ? `<label class="field"><span>Short leave ${d.shortMin ? `(${d.shortMin} min short, auto: ${esc(d.slAuto || 'none')})` : ''}</span>
+            <select data-sl="${d.date}">
+              ${[['', 'Automatic'], ['SL', 'SL'], ['SL 1/2', 'SL 1/2'], ['1/2 Day', '½ Day'], ['None', 'None']].map(([v, l]) => `<option value="${v}" ${d.slOverride === v ? 'selected' : ''}>${l}</option>`).join('')}
+            </select></label>` : ''}
+          ${extras.map((x) => `<fieldset class="extra">
+            <legend>${esc(x.turn)} ${fmtTime(x.signOn)}–${fmtTime(x.signOff)} · ${fmtDur(x.minutes)}</legend>
+            <label class="field"><span>Use as</span>
+              <select data-useas="${esc(x.id)}">
+                ${[['OT', 'Overtime'], ['RC', 'Roster change'], ['ME', 'Mutual exchange']].map(([v, l]) => `<option value="${v}" ${x.useAs === v ? 'selected' : ''}>${l}</option>`).join('')}
+              </select></label>
+            ${x.useAs !== 'OT' ? `<label class="field"><span>Replaces turn</span>
+              <select data-replaces="${esc(x.id)}">
+                <option value="">Pick the turn it replaces</option>
+                ${dutyOpts.map((o) => `<option value="${o.value}" ${x.replaces === o.value ? 'selected' : ''}>${o.label}</option>`).join('')}
+              </select></label>` : ''}
+          </fieldset>`).join('')}
+          ${!SHIFTS[d.cycleTurn] && !extras.length ? '<p class="muted">Off day. Log a turn to claim it as OT or a roster change.</p>' : ''}
+        </div>` : ''}
+      </li>`;
+    }).join('')}
+  </ol>`;
+}
+
+function bindMonth(key) {
+  document.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => {
+    openDay = openDay === b.dataset.day ? null : b.dataset.day; render();
+  }));
+  const me = () => monthRec(key, true).monthEnd;
+  const setDay = (date, k, v) => {
+    const d = (me().days[date] ||= {});
+    if (v) d[k] = v; else delete d[k];
+    if (!Object.keys(d).length) delete me().days[date];
+    save(); render();
+  };
+  document.querySelectorAll('[data-absent]').forEach((s) => s.addEventListener('change', () => setDay(s.dataset.absent, 'absent', s.value)));
+  document.querySelectorAll('[data-sl]').forEach((s) => s.addEventListener('change', () => setDay(s.dataset.sl, 'slOverride', s.value)));
+  document.querySelectorAll('[data-useas]').forEach((s) => s.addEventListener('change', () => {
+    const x = (me().extras[s.dataset.useas] ||= {});
+    x.useAs = s.value; if (s.value === 'OT') delete x.replaces;
+    save(); render();
+  }));
+  document.querySelectorAll('[data-replaces]').forEach((s) => s.addEventListener('change', () => {
+    const x = (me().extras[s.dataset.replaces] ||= {});
+    x.replaces = s.value || undefined; save(); render();
+  }));
+}
+
+function needFirstDay(key, error) {
+  if (error !== 'noFirstDay') return `<p class="banner bad">Something in this month's data can't be calculated: ${esc(error)}</p>`;
+  return `<section class="card stack">
+    <h2>Set up ${monthLabel(key)}</h2>
+    <p>Enter the date of your first DAY turn this month. The roster follows Day, Night, Off, Off from there.</p>
+    <label class="field"><span>First DAY turn</span><input type="date" id="setup-first" min="${key}-01" max="${key}-${daysInMonth(Number(key.slice(0, 4)), Number(key.slice(5, 7)))}"></label>
+    <div class="actions"><button class="btn primary" id="setup-save">Set roster</button></div>
+  </section>`;
+}
+function bindSetup(key) {
+  $('#setup-save')?.addEventListener('click', () => {
+    const v = $('#setup-first').value;
+    if (!v || monthKeyOf(v) !== key) return toast(`Pick a date in ${monthLabel(key)}`);
+    monthRec(key, true).firstDayTurn = v; save(); render(); toast('Roster set');
+  });
+}
+
+// ---------- claim screen ----------
+
+function renderClaim(res, key) {
+  if (res.error) return needFirstDay(key, res.error);
+  const r = res.result;
+  const t = r.claim.totals;
+  const missing = r.days.filter((d) => d.accounted.startsWith('✗')).length;
+  return `
+  ${missing ? `<p class="banner bad">${missing} turn${missing > 1 ? 's are' : ' is'} not accounted for yet. <button class="link" data-goto="month">Review the month</button></p>` : ''}
+  <section class="card totals">
+    <h2>${monthLabel(key)} claim</h2>
+    <dl class="kv">
+      <div><dt>Hours to be worked</dt><dd class="mono">${fmtDur(t.requiredMin)}</dd></div>
+      <div class="sub"><dt>(${r.month.days} days − ${t.weekends} weekend − ${t.publicHolidays} PH − ${fmtDays(t.leaveDays)} leave) × 8:00</dt><dd></dd></div>
+      <div><dt>Hours worked</dt><dd class="mono">${fmtDur(t.workedMin)}</dd></div>
+      <div><dt>Excess from the roster</dt><dd class="mono">${fmtDur(t.excessMin)}</dd></div>
+      <div><dt>Extra OT</dt><dd class="mono">${fmtDur(t.extraMin)}</dd></div>
+      <div class="grand"><dt>Total OT claimed</dt><dd class="mono">${fmtDur(t.totalOtMin)}</dd></div>
+    </dl>
+  </section>
+  <div class="actions wrap">
+    <button class="btn primary" data-print="claim">Claim Form PDF</button>
+    <button class="btn primary" data-print="register">OT Work Register PDF</button>
+  </div>
+  <p class="hint">${PREVIEW ? 'This preview can\'t open the print dialog. In the app on your phone, these buttons open Print, where you choose Save as PDF or Share.' : 'Opens Print. Choose Save as PDF, or Share to send it to the leave clerk.'}</p>
+  <h2 class="section-h">Claim Form</h2>
+  <div class="sheet-scroll"><div class="sheet-wrap">${claimSheets(r)}</div></div>
+  <h2 class="section-h">OT Work Register</h2>
+  <div class="sheet-scroll"><div class="sheet-wrap">${registerSheet(r)}</div></div>`;
+}
+
+const longDate = (iso) => `${ordinal(dayOfMonth(iso))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+const dmy = (iso) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}`;
+
+function claimSheets(r) {
+  const e = S.employee;
+  const t = r.claim.totals;
+  const pad = (rows, n, cols) => rows + Array.from({ length: Math.max(0, n) }, () => `<tr>${'<td>&nbsp;</td>'.repeat(cols)}</tr>`).join('');
+  const att = r.claim.rows.map((x) => `<tr><td>${fmtClaimDate(x.date)}</td><td>${fmtTime(x.from, { pad: false })}</td><td>${fmtTime(x.to, { pad: false })}</td><td class="n">${fmtDur(x.normalMin)}</td><td class="n">${fmtDur(x.extraMin)}</td><td>${esc(x.description)}</td></tr>`).join('');
+  const b = r.claim.sectionB.map((x) => `<tr><td>${fmtClaimDate(x.date)}</td><td>${fmtTime(x.from, { pad: false })}</td><td>${fmtTime(x.to, { pad: false })}</td><td class="n">${fmtDur(x.minutes)}</td><td></td><td>${esc(x.description)}</td></tr>`).join('');
+  return `
+  <article class="sheet portrait">
+    <h3 class="f-title">${esc(r.claim.title)}</h3>
+    <p class="f-meta"><span>Name: <b>${esc(e.name)}</b></span><span>EPF No: <b>${esc(e.epfNo)}</b></span></p>
+    <table class="f-table">
+      <thead><tr><th>Date</th><th>From</th><th>To</th><th>Actual Normal Hours</th><th>Actual Extra Hours</th><th>Description</th></tr></thead>
+      <tbody>${pad(att, 26 - r.claim.rows.length, 6)}</tbody>
+      <tfoot><tr><td colspan="3"></td><td class="n"><b>${fmtDur(t.normalMin)}</b></td><td class="n"><b>${fmtDur(t.extraMin)}</b></td><td></td></tr></tfoot>
+    </table>
+    <div class="f-sign right"><p>Attendance checked with the<br>Attendance register &amp; found Correct</p><p>Signature : ....................................</p><p>Date : ....................................</p></div>
+  </article>
+  <article class="sheet portrait">
+    ${e.employer ? `<h3 class="f-title">${esc(e.employer)}</h3>` : ''}
+    <h3 class="f-title">OVERTIME CLAIM</h3>
+    <p class="f-meta end"><span>Date : <b>${longDate(r.month.end)}</b></span></p>
+    <div class="f-grid">
+      <span>Name : <b>${esc(e.name)}</b></span><span>Cost Center : <b>${esc(e.costCenter)}</b></span>
+      <span>Designation : <b>${esc(e.designation)}</b></span><span>Salary Scale : <b>${esc(e.salaryScale)}</b></span>
+    </div>
+    <p>Rate of Overtime Rs. ……………… per hour.</p>
+    <h4>(A) PRIOR APPROVAL.</h4>
+    <p>Particulars of Overtime work : ${esc(e.otParticulars)}</p>
+    <p>From ${dmy(r.month.start)} to ${dmy(r.month.end)} no of hours/days required</p>
+    <p class="f-sig-line">Signature of Authorising Officer<br>Designation :<br>Date :</p>
+    <h4>(B) CLAIM <span class="spaced">EXTRA OVERTIME</span></h4>
+    <table class="f-table">
+      <thead><tr><th>Date</th><th>From</th><th>To</th><th>Actual No of Hours</th><th>No of Days Lieu Leave</th><th>Description</th></tr></thead>
+      <tbody>${pad(b, 8 - r.claim.sectionB.length, 6)}</tbody>
+      <tfoot><tr><td colspan="3"></td><td class="n"><b>${fmtDur(r.claim.sectionBTotalMin)}</b></td><td colspan="2"></td></tr></tfoot>
+    </table>
+    <p><b>APPROVED</b></p>
+    <div class="f-two"><span>Signature of Approving Officer</span><span>Signature of Claimant</span></div>
+    <div class="f-sum">
+      <dl>
+        <div><dt>No. of hrs to be worked for the month :</dt><dd>${fmtDur(t.requiredMin)}</dd></div>
+        <div><dt>No. of hrs worked in the month :</dt><dd>${fmtDur(t.workedMin)}</dd></div>
+        <div><dt>No. of hrs Excess from the roster :</dt><dd>${fmtDur(t.excessMin)}</dd></div>
+        <div><dt>No. of hrs from extra O/T :</dt><dd>${fmtDur(t.extraMin)}</dd></div>
+        <div><dt>Total number of O/T hrs claimed :</dt><dd><b>${fmtDur(t.totalOtMin)}</b></dd></div>
+      </dl>
+      <dl>
+        <div><dt>Weekends :</dt><dd>${t.weekends}</dd></div>
+        <div><dt>Public Holidays :</dt><dd>${t.publicHolidays}</dd></div>
+        <div><dt>Leave :</dt><dd>${fmtDays(t.leaveDays)}</dd></div>
+        <div><dt>Total :</dt><dd>${fmtDays(t.totalOffDays)}</dd></div>
+      </dl>
+    </div>
+    <p>Checked and found correct</p>
+    <p class="f-sig-line">Checking Officer</p>
+  </article>`;
+}
+
+function registerSheet(r) {
+  const e = S.employee;
+  const rows = r.register.map((x) => `<tr><td>${fmtClaimDate(x.date)}</td><td>${esc(x.descriptionOfWork)}</td><td>${esc(x.reason)}</td><td>${esc(x.hoursText)}</td><td></td><td></td><td>${esc(x.commenced)}</td><td></td><td>${esc(x.ended)}</td><td class="n">${fmtDur(x.minutes)}</td><td></td><td></td></tr>`).join('');
+  const blanks = Array.from({ length: Math.max(0, 12 - r.register.length) }, () => `<tr>${'<td>&nbsp;</td>'.repeat(12)}</tr>`).join('');
+  return `<article class="sheet landscape">
+    <h3 class="f-title">OVERTIME WORK REGISTER</h3>
+    <div class="f-grid reg">
+      <span>Name : <b>${esc(e.name)} (${esc(e.epfNo)})</b></span><span>Month : <b>${monthLabel(r.month.start.slice(0, 7))}</b></span>
+      <span></span><span>Designation : <b>${esc(e.designation)}</b></span>
+    </div>
+    <table class="f-table small">
+      <thead><tr><th>Date</th><th>Description of Work to be Done</th><th>Reasons for having to work Overtime</th><th>Hours During which Work is to be Done</th><th>Approved / Not Approved</th><th>Ints. of Approving Officer</th><th>Date and Time Work Commenced</th><th>Signature of Employee</th><th>Date and Time Work Ended</th><th>No. of hrs. Worked</th><th>Signature of Employee</th><th>Signature of Approving Officer</th></tr></thead>
+      <tbody>${rows}${blanks}</tbody>
+    </table>
+  </article>`;
+}
+
+function bindClaim(res) {
+  document.querySelectorAll('[data-print]').forEach((b) => b.addEventListener('click', () => {
+    if (PREVIEW) return toast('Printing works in the app on your phone, not in this preview');
+    const r = res.result;
+    const which = b.dataset.print;
+    $('#print-root').innerHTML = which === 'claim' ? claimSheets(r) : registerSheet(r);
+    $('#page-style').textContent = `@page { size: A4 ${which === 'claim' ? 'portrait' : 'landscape'}; margin: 12mm; }`;
+    const prevTitle = document.title;
+    document.title = `${which === 'claim' ? 'OT Claim Form' : 'OT Work Register'} ${monthLabel(r.month.start.slice(0, 7))}`;
+    window.print();
+    setTimeout(() => { document.title = prevTitle; }, 500);
+  }));
+}
+
+// ---------- settings ----------
+
+function renderSettings(key) {
+  const m = monthRec(key) || { firstDayTurn: '', publicHolidays: [] };
+  const fd = firstDayFor(key);
+  const e = S.employee;
+  const fld = (id, label, val, attrs = '') => `<label class="field"><span>${label}</span><input id="${id}" value="${esc(val)}" ${attrs}></label>`;
+  return `
+  ${S.isSample ? `<p class="banner">You're looking at example data (the November 2026 test case, with a sample name). <button class="link" id="start-fresh">Start fresh with my own data</button></p>` : ''}
+  <section class="card stack">
+    <h2>${monthLabel(key)}</h2>
+    <label class="field"><span>First DAY turn</span><input type="date" id="s-first" value="${esc(m.firstDayTurn || '')}" min="${key}-01" max="${key}-${daysInMonth(Number(key.slice(0, 4)), Number(key.slice(5, 7)))}"></label>
+    ${!m.firstDayTurn && fd ? `<p class="hint">Not set. Continuing last month's cycle gives ${fmtDayMon(fd.date)}.</p>` : ''}
+    <div class="field"><span>Public holidays</span>
+      <ul class="chips">${(m.publicHolidays || []).slice().sort().map((d) => `<li><span>${fmtDayMon(d)} ${weekdayShort(d)}</span><button class="icon-btn sm" data-ph-del="${d}" aria-label="Remove ${fmtDayMon(d)}">×</button></li>`).join('') || '<li class="muted">None</li>'}</ul>
+      <div class="inline"><input type="date" id="s-ph" min="${key}-01" max="${key}-${daysInMonth(Number(key.slice(0, 4)), Number(key.slice(5, 7)))}" aria-label="Add a public holiday"><button class="btn ghost sm" id="s-ph-add">Add</button></div>
+    </div>
+  </section>
+  <section class="card stack">
+    <h2>You</h2>
+    ${fld('s-name', 'Name', e.name)}
+    <div class="row2">${fld('s-epf', 'EPF No', e.epfNo, 'inputmode="numeric"')}${fld('s-desig', 'Designation', e.designation)}</div>
+    <div class="row2">${fld('s-cc', 'Cost Center', e.costCenter)}${fld('s-scale', 'Salary Scale', e.salaryScale)}</div>
+    ${fld('s-employer', 'Employer name (top of the OT claim)', e.employer)}
+    ${fld('s-part', 'Particulars of overtime work', e.otParticulars)}
+  </section>
+  <section class="card stack">
+    <h2>OT defaults</h2>
+    <div class="row2">${fld('s-otdesc', 'Description of work', S.otDefaults.description)}${fld('s-otreason', 'Reason for OT', S.otDefaults.reason)}</div>
+    <div class="field"><span>Work locations → description on the register</span>
+      <div class="loc-list">${S.locations.map((l, i) => `<div class="inline"><input data-loc-name="${i}" value="${esc(l.name)}" aria-label="Location"><input data-loc-desc="${i}" value="${esc(l.desc)}" aria-label="Description of work"><button class="icon-btn sm" data-loc-del="${i}" aria-label="Remove location">×</button></div>`).join('')}</div>
+      <button class="btn ghost sm" id="loc-add">Add location</button>
+    </div>
+  </section>
+  <section class="card stack">
+    <h2>Backup</h2>
+    <p class="muted">Your data stays on this phone. Export a backup now and then, and import it on a new phone.${storageOk ? '' : ' <b class="bad">This browser is not saving data: export before you close it.</b>'}</p>
+    <div class="actions wrap start">
+      <button class="btn ghost" id="b-export">Download backup</button>
+      <button class="btn ghost" id="b-copy">Copy backup text</button>
+      <label class="btn ghost" for="b-file">Import backup</label><input type="file" id="b-file" accept="application/json,.json" hidden>
+    </div>
+    ${pendingImport ? `<p class="banner">Replace everything in the app with the backup from ${esc(pendingImport.when)}? <button class="btn danger sm" id="b-import-yes">Replace</button> <button class="btn ghost sm" id="b-import-no">Cancel</button></p>` : ''}
+    ${confirmFresh ? `<p class="banner">Clear the example data and start with an empty log? <button class="btn danger sm" id="fresh-yes">Clear</button> <button class="btn ghost sm" id="fresh-no">Cancel</button></p>` : ''}
+  </section>`;
+}
+let pendingImport = null;
+let confirmFresh = false;
+
+function bindSettings(key) {
+  const onChange = (id, fn) => $(id)?.addEventListener('change', (ev) => { fn(ev.target.value.trim()); save(); });
+  onChange('#s-first', (v) => { monthRec(key, true).firstDayTurn = v; render(); });
+  onChange('#s-name', (v) => { S.employee.name = v; });
+  onChange('#s-epf', (v) => { S.employee.epfNo = v; });
+  onChange('#s-desig', (v) => { S.employee.designation = v; });
+  onChange('#s-cc', (v) => { S.employee.costCenter = v; });
+  onChange('#s-scale', (v) => { S.employee.salaryScale = v; });
+  onChange('#s-employer', (v) => { S.employee.employer = v; });
+  onChange('#s-part', (v) => { S.employee.otParticulars = v; });
+  onChange('#s-otdesc', (v) => { S.otDefaults.description = v; });
+  onChange('#s-otreason', (v) => { S.otDefaults.reason = v; });
+  $('#s-ph-add')?.addEventListener('click', () => {
+    const v = $('#s-ph').value;
+    if (!v || monthKeyOf(v) !== key) return toast(`Pick a date in ${monthLabel(key)}`);
+    const m = monthRec(key, true);
+    if (!m.publicHolidays.includes(v)) m.publicHolidays.push(v);
+    save(); render();
+  });
+  document.querySelectorAll('[data-ph-del]').forEach((b) => b.addEventListener('click', () => {
+    const m = monthRec(key, true); m.publicHolidays = m.publicHolidays.filter((d) => d !== b.dataset.phDel); save(); render();
+  }));
+  document.querySelectorAll('[data-loc-name]').forEach((i) => i.addEventListener('change', () => { S.locations[i.dataset.locName].name = i.value.trim(); save(); }));
+  document.querySelectorAll('[data-loc-desc]').forEach((i) => i.addEventListener('change', () => { S.locations[i.dataset.locDesc].desc = i.value.trim(); save(); }));
+  document.querySelectorAll('[data-loc-del]').forEach((b) => b.addEventListener('click', () => { S.locations.splice(Number(b.dataset.locDel), 1); save(); render(); }));
+  $('#loc-add')?.addEventListener('click', () => { S.locations.push({ name: '', desc: '' }); render(); });
+  const backupText = () => JSON.stringify({ app: 'atc-duty-log', exportedAt: new Date().toISOString(), data: S }, null, 1);
+  $('#b-export')?.addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([backupText()], { type: 'application/json' }));
+    a.download = `duty-log-backup-${todayIso()}.json`;
+    document.body.append(a); a.click(); a.remove();
+    if (PREVIEW) toast('Downloads are blocked in this preview. Use Copy backup text.');
+  });
+  $('#b-copy')?.addEventListener('click', () => {
+    navigator.clipboard?.writeText(backupText()).then(() => toast('Backup copied'), () => toast('Copy was blocked by this browser'));
+  });
+  $('#b-file')?.addEventListener('change', async (ev) => {
+    const file = ev.target.files[0];
+    if (!file) return;
+    try {
+      const j = JSON.parse(await file.text());
+      if (j.app !== 'atc-duty-log' || !j.data?.log) throw new Error();
+      pendingImport = { data: j.data, when: new Date(j.exportedAt).toLocaleString() };
+      render();
+    } catch { toast("That file isn't a Duty Log backup"); }
+  });
+  $('#b-import-yes')?.addEventListener('click', () => { S = pendingImport.data; pendingImport = null; save(); form = null; render(); toast('Backup restored'); });
+  $('#b-import-no')?.addEventListener('click', () => { pendingImport = null; render(); });
+  $('#start-fresh')?.addEventListener('click', () => { confirmFresh = true; render(); });
+  $('#fresh-yes')?.addEventListener('click', () => { S = blankState(); confirmFresh = false; form = null; save(); render(); toast('Example data cleared'); });
+  $('#fresh-no')?.addEventListener('click', () => { confirmFresh = false; render(); });
+}
+
+// ---------- shell ----------
+
+const svg = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICONS = {
+  log: svg('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
+  month: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+  claim: svg('<path d="M6 3h9l3 3v15H6z"/><path d="M9 12h6M9 16h6M9 8h3"/>'),
+  settings: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'),
+};
+
+const TABS = [
+  { id: 'log', label: 'Log' },
+  { id: 'month', label: 'Month' },
+  { id: 'claim', label: 'Claim' },
+  { id: 'settings', label: 'Setup' },
+];
+
+function render() {
+  const key = S.ui.month;
+  const tab = S.ui.tab;
+  const res = compute(key);
+  $('#month-label').textContent = monthLabel(key);
+  $('#sample-flag').hidden = !S.isSample;
+  document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
+  const view = $('#view');
+  if (tab === 'log') { view.innerHTML = renderLog(res, key); bindLog(); }
+  if (tab === 'month') { view.innerHTML = renderMonth(res, key); bindMonth(key); bindSetup(key); }
+  if (tab === 'claim') { view.innerHTML = renderClaim(res, key); if (!res.error) bindClaim(res); bindSetup(key); }
+  if (tab === 'settings') { view.innerHTML = renderSettings(key); bindSettings(key); }
+  document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => go(b.dataset.goto)));
+}
+function go(tab) { S.ui.tab = tab; save(); render(); window.scrollTo(0, 0); }
+
+$('#tabs').innerHTML = TABS.map((t) => `<button class="tab" data-tab="${t.id}"><span class="tab-ico" aria-hidden="true">${ICONS[t.id]}</span><span>${t.label}</span></button>`).join('');
+document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
+$('#prev-month').addEventListener('click', () => { S.ui.month = shiftMonth(S.ui.month, -1); form = null; openDay = null; save(); render(); });
+$('#next-month').addEventListener('click', () => { S.ui.month = shiftMonth(S.ui.month, 1); form = null; openDay = null; save(); render(); });
+render();
+
+</script>
