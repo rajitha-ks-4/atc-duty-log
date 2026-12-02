@@ -161,7 +161,8 @@ function renderLog(res, key) {
   const locOpts = S.locations.map((l) => `<option ${l.name === form.location ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
   return `
   <section class="card entry" aria-labelledby="entry-h">
-    <h2 id="entry-h">${form.id ? 'Edit turn' : 'Log a turn'}</h2>
+    <h2 id="entry-h">${form.prompt ? (form.pendingOff ? 'Sign on' : 'Sign off') : form.id ? 'Edit turn' : 'Log a turn'}</h2>
+    ${form.prompt ? `<p class="banner loc">${esc(form.prompt)}</p>` : ''}
     <form id="entry-form" class="stack" novalidate>
       <div class="row2">
         <label class="field"><span>Date</span><input id="f-date" type="date" value="${esc(form.date)}" required></label>
@@ -185,8 +186,8 @@ function renderLog(res, key) {
       </div>
       <p class="check ${chk.bad ? 'bad' : ''} ${chk.kind || ''}" id="f-check" aria-live="polite">${esc(chk.text)}</p>
       <div class="actions">
-        ${form.id ? '<button type="button" class="btn ghost" id="f-cancel">Cancel</button>' : ''}
-        <button type="submit" class="btn primary">${form.id ? 'Save changes' : 'Save turn'}</button>
+        ${form.id || form.prompt ? '<button type="button" class="btn ghost" id="f-cancel">Cancel</button>' : ''}
+        <button type="submit" class="btn primary">${form.prompt ? (form.pendingOff ? 'Save sign-on' : 'Save sign-off') : form.id ? 'Save changes' : 'Save turn'}</button>
       </div>
     </form>
   </section>
@@ -200,7 +201,7 @@ function renderLog(res, key) {
       return `<li class="strip ${cls}">
         <button class="strip-main" data-edit="${esc(e.id)}" aria-label="Edit ${esc(fmtDayMon(e.date))} ${esc(e.turn)}">
           <span class="s-date"><b>${dayOfMonth(e.date)}</b><small>${weekdayShort(e.date)}</small></span>
-          <span class="s-body"><span class="s-turn">${esc(e.turn)}${x ? ` <em class="tag ${x.type === 'Roster' ? 'tag-roster' : 'tag-extra'}">${x.type}</em>` : ''}</span>
+          <span class="s-body"><span class="s-turn">${esc(e.turn)}${x ? ` <em class="tag ${x.type === 'Roster' ? 'tag-roster' : 'tag-extra'}">${x.type}</em>` : ''}${e.pendingOff ? ' <em class="tag tag-duty">On duty</em>' : ''}</span>
             <span class="mono">${esc(on)}–${esc(off)}</span>
             ${e.remarks ? `<small class="muted">${esc(e.remarks)}</small>` : ''}
             ${x?.warning ? `<small class="bad">${esc(x.warning)}</small>` : ''}</span>
@@ -244,6 +245,8 @@ function bindLog() {
       id: form.id || uid(), date: form.date, turn: form.turn, actualOn: form.actualOn || null, actualOff: form.actualOff || null,
       location: form.location, reason: form.reason.trim(), remarks: form.remarks.trim(),
     };
+    // A turn saved from the arrival prompt stays "on duty" until it is signed off.
+    if (form.pendingOff && !form.actualOff) rec.pendingOff = true;
     const i = S.log.findIndex((e) => e.id === rec.id);
     if (i >= 0) S.log[i] = rec; else S.log.push(rec);
     S.ui.month = monthKeyOf(rec.date);
@@ -251,7 +254,7 @@ function bindLog() {
     const wasEdit = !!form.id;
     form = newForm(rec.date);
     save(); render();
-    toast(wasEdit ? 'Turn updated' : `${rec.turn} turn saved for ${fmtDayMon(rec.date)}`);
+    toast(rec.pendingOff ? `Signed on for the ${rec.turn} turn` : wasEdit ? 'Turn updated' : `${rec.turn} turn saved for ${fmtDayMon(rec.date)}`);
   });
   document.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
     const e = S.log.find((x) => x.id === b.dataset.edit);
@@ -500,35 +503,76 @@ function registerSheet(r) {
   </article>`;
 }
 
-/** OT Work Register as a real A4 landscape PDF (jsPDF), so it comes out landscape on every phone. */
-function registerPdf(r) {
-  const { jsPDF } = window.jspdf;
+/**
+ * OT Work Register as a real A4 landscape PDF. The page is drawn on a canvas
+ * at 300 dpi with the phone's own Gill Sans (no font file is shipped), then
+ * placed on a landscape page with jsPDF.
+ */
+const FORM_FONT = '"Gill Sans", "Gill Sans MT", "Gill Sans Nova", Calibri, "Trebuchet MS", sans-serif';
+
+function registerCanvas(r) {
   const e = S.employee;
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  const W = doc.internal.pageSize.getWidth();
-  const M = 12;
-  doc.setTextColor(0);
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
-  doc.text('OVERTIME WORK REGISTER', W / 2, 18, { align: 'center' });
-  doc.setFontSize(9);
-  const label = (txt, val, x, y) => {
-    doc.setFont('helvetica', 'normal'); doc.text(txt, x, y);
-    doc.setFont('helvetica', 'bold'); doc.text(val, x + 20, y);
-  };
-  label('Name:', `${e.name} (${e.epfNo})`, M, 28);
-  label('Month:', monthLabel(r.month.start.slice(0, 7)), W - M - 75, 28);
-  label('Designation:', e.designation, W - M - 75, 33);
-  const head = [['Date', 'Description of Work to be Done', 'Reasons for having to work Overtime', 'Hours During which Work is to be Done', 'Approved / Not Approved', 'Ints. of Approving Officer', 'Date and Time Work Commenced', 'Signature of Employee', 'Date and Time Work Ended', 'No. of hrs. Worked', 'Signature of Employee', 'Signature of Approving Officer']];
+  const MM = 300 / 25.4; // px per mm at 300 dpi
+  const W = 297; const H = 210; const M = 12;
+  const c = document.createElement('canvas');
+  c.width = Math.round(W * MM); c.height = Math.round(H * MM);
+  const g = c.getContext('2d');
+  g.scale(MM, MM); // draw in millimetres
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#000'; g.strokeStyle = '#000'; g.textBaseline = 'middle';
+  const font = (pt, bold = false) => { g.font = `${bold ? '600 ' : ''}${(pt * 25.4) / 72}px ${FORM_FONT}`; };
+  const text = (s, x, y, align = 'left') => { g.textAlign = align; g.fillText(s, x, y); };
+
+  font(11, true); text('OVERTIME WORK REGISTER', W / 2, 18, 'center');
+  font(9.5); text('Name:', M, 28); font(9.5, true); text(`${e.name} (${e.epfNo})`, M + 16, 28);
+  const rx = W - M - 78;
+  font(9.5); text('Month:', rx, 28); text('Designation:', rx, 33.5);
+  font(9.5, true); text(monthLabel(r.month.start.slice(0, 7)), rx + 21, 28); text(e.designation || '', rx + 21, 33.5);
+
+  const head = ['Date', 'Description of Work to be Done', 'Reasons for having to work Overtime', 'Hours During which Work is to be Done', 'Approved / Not Approved', 'Ints. of Approving Officer', 'Date and Time Work Commenced', 'Signature of Employee', 'Date and Time Work Ended', 'No. of hrs. Worked', 'Signature of Employee', 'Signature of Approving Officer'];
   const body = r.register.map((x) => [fmtClaimDate(x.date), x.descriptionOfWork, x.reason, x.hoursText, '', '', x.commenced, '', x.ended, fmtDur(x.minutes), '', '']);
   while (body.length < 14) body.push(Array(12).fill(''));
-  const w = [8, 12, 11, 11, 6.5, 6.5, 7.5, 7, 7.5, 5.5, 7, 7];
+  const pct = [8, 12, 11, 11, 6.5, 6.5, 7.5, 7, 7.5, 5.5, 7, 7];
   const usable = W - 2 * M;
-  doc.autoTable({
-    startY: 38, head, body, theme: 'grid', margin: { left: M, right: M },
-    styles: { font: 'helvetica', fontSize: 8, textColor: 0, lineColor: 0, lineWidth: 0.25, halign: 'center', valign: 'middle', minCellHeight: 8.5, cellPadding: 1 },
-    headStyles: { fillColor: [255, 255, 255], textColor: 0, fontStyle: 'bold', minCellHeight: 14 },
-    columnStyles: Object.fromEntries(w.map((x, i) => [i, { cellWidth: (usable * x) / 100 }])),
-  });
+  const xs = [M];
+  for (const p of pct) xs.push(xs[xs.length - 1] + (usable * p) / 100);
+  const top = 39; const headH = 15; const rowH = 8.6;
+  const bottom = top + headH + body.length * rowH;
+
+  // wrap a cell's text into lines that fit its width
+  const wrap = (s, w) => {
+    const words = String(s).split(' '); const lines = []; let line = '';
+    for (const word of words) {
+      const t = line ? `${line} ${word}` : word;
+      if (g.measureText(t).width > w && line) { lines.push(line); line = word; } else line = t;
+    }
+    if (line) lines.push(line);
+    return lines;
+  };
+  const cell = (s, i, yMid, pt, bold) => {
+    font(pt, bold);
+    const w = xs[i + 1] - xs[i] - 1.6;
+    const lines = wrap(s, w);
+    const lh = (pt * 25.4) / 72 * 1.15;
+    lines.forEach((ln, k) => text(ln, (xs[i] + xs[i + 1]) / 2, yMid + (k - (lines.length - 1) / 2) * lh, 'center'));
+  };
+  head.forEach((h, i) => cell(h, i, top + headH / 2, 8.5, true));
+  body.forEach((row, ri) => row.forEach((v, i) => v && cell(v, i, top + headH + ri * rowH + rowH / 2, 8.5, false)));
+
+  // grid: one continuous line per edge, so nothing breaks
+  g.lineWidth = 0.25; g.beginPath();
+  for (const x of xs) { g.moveTo(x, top); g.lineTo(x, bottom); }
+  g.moveTo(M, top); g.lineTo(xs[xs.length - 1], top);
+  for (let k = 0; k <= body.length; k++) { const y = top + headH + k * rowH; g.moveTo(M, y); g.lineTo(xs[xs.length - 1], y); }
+  g.stroke();
+  return c;
+}
+
+function registerPdf(r) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+  doc.addImage(registerCanvas(r), 'PNG', 0, 0, 297, 210, undefined, 'FAST');
+  doc.setProperties({ title: `OT Work Register ${monthLabel(r.month.start.slice(0, 7))}` });
   return doc;
 }
 
@@ -550,6 +594,7 @@ function bindClaim(res) {
     const which = b.dataset.print;
     const month = monthLabel(r.month.start.slice(0, 7));
     if (which === 'register') {
+      if (document.fonts?.ready) await document.fonts.ready;
       if (!window.jspdf) return toast("The PDF maker didn't load. Reload the app and try again.");
       if (PREVIEW) return toast('Saving files works in the app on your phone, not in this preview');
       return sharePdf(registerPdf(r), `OT Work Register ${month}.pdf`);
@@ -599,6 +644,22 @@ function renderSettings(key) {
     </div>
   </section>
   <section class="card stack">
+    <h2>Location prompts</h2>
+    <p class="muted">Your iPhone can open the app when you arrive at work and when you leave, with the sign-on or sign-off ready to save. Times are taken from the moment it opens: arriving early keeps the rostered sign-on, leaving before the end of the turn records an early sign-off.</p>
+    ${[['signon', 'Arrive link'], ['signoff', 'Leave link']].map(([a, l]) => `<div class="field"><span>${l}</span><div class="inline"><input readonly value="${esc(appUrl())}?action=${a}" aria-label="${l}"><button class="btn ghost sm" data-copy-url="${a}">Copy</button></div></div>`).join('')}
+    <details class="howto">
+      <summary>Set it up in Shortcuts</summary>
+      <ol>
+        <li>Open the <b>Shortcuts</b> app, tap <b>Automation</b>, then <b>+</b> (or <b>New Automation</b>).</li>
+        <li>Choose <b>Arrive</b>. Tap <b>Location</b>, search for the Approach Control Center, and drag the circle down to a small radius, about 200 m.</li>
+        <li>Pick <b>Run After Confirmation</b> if you want a notification to tap, or <b>Run Immediately</b>. Tap <b>Next</b>.</li>
+        <li>Add the action <b>Open URLs</b> and paste the Arrive link above. Tap <b>Done</b>.</li>
+        <li>Make a second automation the same way, choosing <b>Leave</b>, the same place, a larger radius such as 1 km, and the Leave link.</li>
+      </ol>
+      <p class="hint">Shortcuts opens links in Safari, and on iPhone a home-screen app keeps its data apart from Safari. Use the app in Safari, or move your data across with Download backup and Import backup.</p>
+    </details>
+  </section>
+  <section class="card stack">
     <h2>Backup</h2>
     <p class="muted">Your data stays on this phone. Export a backup now and then, and import it on a new phone.${storageOk ? '' : ' <b class="bad">This browser is not saving data: export before you close it.</b>'}</p>
     <div class="actions wrap start">
@@ -640,6 +701,9 @@ function bindSettings(key) {
   document.querySelectorAll('[data-loc-del]').forEach((b) => b.addEventListener('click', () => { S.locations.splice(Number(b.dataset.locDel), 1); save(); render(); }));
   $('#loc-add')?.addEventListener('click', () => { S.locations.push({ name: '', desc: '' }); render(); });
   const backupText = () => JSON.stringify({ app: 'atc-duty-log', exportedAt: new Date().toISOString(), data: S }, null, 1);
+  document.querySelectorAll('[data-copy-url]').forEach((btn) => btn.addEventListener('click', () => {
+    navigator.clipboard?.writeText(`${appUrl()}?action=${btn.dataset.copyUrl}`).then(() => toast('Link copied'), () => toast('Copy was blocked by this browser'));
+  }));
   $('#b-export')?.addEventListener('click', () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([backupText()], { type: 'application/json' }));
@@ -665,6 +729,45 @@ function bindSettings(key) {
   $('#start-fresh')?.addEventListener('click', () => { confirmFresh = true; render(); });
   $('#fresh-yes')?.addEventListener('click', () => { S = blankState(); confirmFresh = false; form = null; save(); render(); toast('Example data cleared'); });
   $('#fresh-no')?.addEventListener('click', () => { confirmFresh = false; render(); });
+}
+
+// ---------- arrive / leave prompts (opened by iPhone Shortcuts automations) ----------
+
+const SITE_URL = 'https://rajitha-ks-4.github.io/atc-duty-log/';
+const appUrl = () => (PREVIEW || !/^https?:/.test(location.protocol) ? SITE_URL : location.origin + location.pathname);
+
+const hm = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+const STD = { Day: { on: 510, off: 990 }, Night: { on: 990, off: 510 } };
+
+function handleLocationAction(action) {
+  const now = new Date();
+  const t = now.getHours() * 60 + now.getMinutes();
+  const today = todayIso();
+  if (action === 'signon') {
+    const fd = firstDayFor(monthKeyOf(today));
+    const rost = fd ? cycleTurn(fd.date, today) : null;
+    const turn = rost === 'D' && t < 990 ? 'Day' : rost === 'N' && t >= 720 ? 'Night' : t < 720 ? 'Day' : 'Night';
+    // Arriving early is not signing on early: only a late arrival changes the sign-on time.
+    const late = t > STD[turn].on ? t - STD[turn].on : 0;
+    form = { ...newForm(today), turn, actualOn: late ? hm(t) : '', showTimes: !!late, pendingOff: true,
+      prompt: `You arrived at ${hm(t)}. Check the turn and save to sign on${late ? ` (${late} min after ${hm(STD[turn].on)})` : ''}.` };
+  } else {
+    const yesterday = addDays(today, -1);
+    const open = S.log.filter((e) => e.pendingOff && (e.date === today || e.date === yesterday))
+      .sort((a, b) => (b.date + b.turn).localeCompare(a.date + a.turn))[0];
+    const base = open || { ...newForm(t < 720 ? yesterday : today), turn: t < 720 ? 'Night' : 'Day' };
+    const std = STD[base.turn];
+    // Leaving after the end of the turn is a normal sign-off; leaving before it is an early sign-off.
+    let early = true;
+    if (base.turn === 'Day') early = t < std.off;
+    if (base.turn === 'Night') early = base.date === today ? t >= std.on : t < std.off;
+    const off = early ? hm(t) : '';
+    form = { ...newForm(base.date), ...base, actualOn: base.actualOn || '', actualOff: off, showTimes: !!(base.actualOn || off), pendingOff: false,
+      prompt: open ? `You left at ${hm(t)}. Save to sign off the ${base.turn} turn of ${fmtDayMon(base.date)}.`
+        : `You left at ${hm(t)}, but there was no sign-on to close. Check the date and turn, then save.` };
+  }
+  S.ui.tab = 'log';
+  S.ui.month = monthKeyOf(form.date);
 }
 
 // ---------- shell ----------
@@ -704,4 +807,9 @@ $('#tabs').innerHTML = TABS.map((t) => `<button class="tab" data-tab="${t.id}"><
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
 $('#prev-month').addEventListener('click', () => { S.ui.month = shiftMonth(S.ui.month, -1); form = null; openDay = null; save(); render(); });
 $('#next-month').addEventListener('click', () => { S.ui.month = shiftMonth(S.ui.month, 1); form = null; openDay = null; save(); render(); });
+const startAction = new URLSearchParams(location.search).get('action');
+if (startAction === 'signon' || startAction === 'signoff') {
+  handleLocationAction(startAction);
+  try { history.replaceState(null, '', location.pathname + location.hash); } catch { /* ignore */ }
+}
 render();
