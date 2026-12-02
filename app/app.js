@@ -401,7 +401,7 @@ function renderClaim(res, key) {
     <button class="btn primary" data-print="claim">Claim Form PDF</button>
     <button class="btn primary" data-print="register">OT Work Register PDF</button>
   </div>
-  <p class="hint">${PREVIEW ? 'This preview can\'t open the print dialog. In the app on your phone, these buttons open Print, where you choose Save as PDF or Share.' : 'Opens Print. Choose Save as PDF, or Share to send it to the leave clerk.'}</p>
+  <p class="hint">${PREVIEW ? 'This preview can\'t print or save files. In the app on your phone, the Claim Form opens Print (choose Save as PDF or Share) and the Work Register is made as a landscape PDF you can share.' : 'Claim Form opens Print: choose Save as PDF or Share. The Work Register is made as an A4 landscape PDF and opens the Share sheet.'}</p>
   <h2 class="section-h">Claim Form</h2>
   <div class="sheet-scroll"><div class="sheet-wrap">${claimSheets(r)}</div></div>
   <h2 class="section-h">OT Work Register</h2>
@@ -500,15 +500,65 @@ function registerSheet(r) {
   </article>`;
 }
 
+/** OT Work Register as a real A4 landscape PDF (jsPDF), so it comes out landscape on every phone. */
+function registerPdf(r) {
+  const { jsPDF } = window.jspdf;
+  const e = S.employee;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const W = doc.internal.pageSize.getWidth();
+  const M = 12;
+  doc.setTextColor(0);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+  doc.text('OVERTIME WORK REGISTER', W / 2, 18, { align: 'center' });
+  doc.setFontSize(9);
+  const label = (txt, val, x, y) => {
+    doc.setFont('helvetica', 'normal'); doc.text(txt, x, y);
+    doc.setFont('helvetica', 'bold'); doc.text(val, x + 20, y);
+  };
+  label('Name:', `${e.name} (${e.epfNo})`, M, 28);
+  label('Month:', monthLabel(r.month.start.slice(0, 7)), W - M - 75, 28);
+  label('Designation:', e.designation, W - M - 75, 33);
+  const head = [['Date', 'Description of Work to be Done', 'Reasons for having to work Overtime', 'Hours During which Work is to be Done', 'Approved / Not Approved', 'Ints. of Approving Officer', 'Date and Time Work Commenced', 'Signature of Employee', 'Date and Time Work Ended', 'No. of hrs. Worked', 'Signature of Employee', 'Signature of Approving Officer']];
+  const body = r.register.map((x) => [fmtClaimDate(x.date), x.descriptionOfWork, x.reason, x.hoursText, '', '', x.commenced, '', x.ended, fmtDur(x.minutes), '', '']);
+  while (body.length < 14) body.push(Array(12).fill(''));
+  const w = [8, 12, 11, 11, 6.5, 6.5, 7.5, 7, 7.5, 5.5, 7, 7];
+  const usable = W - 2 * M;
+  doc.autoTable({
+    startY: 38, head, body, theme: 'grid', margin: { left: M, right: M },
+    styles: { font: 'helvetica', fontSize: 8, textColor: 0, lineColor: 0, lineWidth: 0.25, halign: 'center', valign: 'middle', minCellHeight: 8.5, cellPadding: 1 },
+    headStyles: { fillColor: [255, 255, 255], textColor: 0, fontStyle: 'bold', minCellHeight: 14 },
+    columnStyles: Object.fromEntries(w.map((x, i) => [i, { cellWidth: (usable * x) / 100 }])),
+  });
+  return doc;
+}
+
+async function sharePdf(doc, filename) {
+  const blob = doc.output('blob');
+  const file = new File([blob], filename, { type: 'application/pdf' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: filename }); return; } catch (err) { if (err?.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
 function bindClaim(res) {
-  document.querySelectorAll('[data-print]').forEach((b) => b.addEventListener('click', () => {
-    if (PREVIEW) return toast('Printing works in the app on your phone, not in this preview');
+  document.querySelectorAll('[data-print]').forEach((b) => b.addEventListener('click', async () => {
     const r = res.result;
     const which = b.dataset.print;
-    $('#print-root').innerHTML = which === 'claim' ? claimSheets(r) : registerSheet(r);
-    $('#page-style').textContent = `@page { size: A4 ${which === 'claim' ? 'portrait' : 'landscape'}; margin: 12mm; }`;
+    const month = monthLabel(r.month.start.slice(0, 7));
+    if (which === 'register') {
+      if (!window.jspdf) return toast("The PDF maker didn't load. Reload the app and try again.");
+      if (PREVIEW) return toast('Saving files works in the app on your phone, not in this preview');
+      return sharePdf(registerPdf(r), `OT Work Register ${month}.pdf`);
+    }
+    if (PREVIEW) return toast('Printing works in the app on your phone, not in this preview');
+    $('#print-root').innerHTML = claimSheets(r);
+    $('#page-style').textContent = '@page { size: A4 portrait; margin: 12mm; }';
     const prevTitle = document.title;
-    document.title = `${which === 'claim' ? 'OT Claim Form' : 'OT Work Register'} ${monthLabel(r.month.start.slice(0, 7))}`;
+    document.title = `OT Claim Form ${month}`;
     window.print();
     setTimeout(() => { document.title = prevTitle; }, 500);
   }));

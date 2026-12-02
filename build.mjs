@@ -8,7 +8,9 @@ const strip = (src) => src
   .replace(/^export\s+(?=(const|function|let|class|async))/gm, '');
 const parts = ['src/time.js', 'src/engine.js', 'app/sample.js', 'app/app.js']
   .map((f) => `// ---- ${f} ----\n${strip(readFileSync(f, 'utf8'))}`);
-const script = `<script type="module">\n${parts.join('\n')}\n</script>`;
+const vendor = ['vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js']
+  .map((f) => `<script>/* ${f} (MIT, see vendor/LICENSES.txt) */\n${readFileSync(f, 'utf8').replace(/<\/script/gi, '<\\/script')}\n</script>`).join('\n');
+const script = `${vendor}\n<script type="module">\n${parts.join('\n')}\n</script>`;
 const shell = readFileSync('app/shell.html', 'utf8');
 const body = shell.replace('<!--APP_SCRIPT-->', () => script);
 mkdirSync('dist', { recursive: true });
