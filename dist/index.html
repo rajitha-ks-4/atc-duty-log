@@ -1843,7 +1843,7 @@ function renderSettings(key) {
   </section>
   <section class="card stack">
     <h2>Location prompts</h2>
-    <p class="muted">Your iPhone can open the app when you arrive at work and when you leave, with the sign-on or sign-off ready to save. Times are taken from the moment it opens: arriving early keeps the rostered sign-on, leaving before the end of the turn records an early sign-off.</p>
+    <p class="muted">Your iPhone can open the app when you arrive at work and when you leave, with the sign-on or sign-off ready to save. Times are taken from the moment it opens: arriving early or up to 5 minutes late records the standard sign-on, and leaving after the end or up to 5 minutes before it records the standard sign-off. Outside that grace period the actual time is filled in. You can change either before saving.</p>
     ${[['signon', 'Arrive link'], ['signoff', 'Leave link']].map(([a, l]) => `<div class="field"><span>${l}</span><div class="inline"><input readonly value="${esc(appUrl())}?action=${a}" aria-label="${l}"><button class="btn ghost sm" data-copy-url="${a}">Copy</button></div></div>`).join('')}
     <details class="howto">
       <summary>Set it up in Shortcuts</summary>
@@ -1936,6 +1936,7 @@ const appUrl = () => (PREVIEW || !/^https?:/.test(location.protocol) ? SITE_URL 
 
 const hm = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 const STD = { Day: { on: 510, off: 990 }, Night: { on: 990, off: 510 } };
+const GRACE = 5; // minutes: up to 5 late in or 5 early out still records the standard time
 
 function handleLocationAction(action) {
   const now = new Date();
@@ -1946,7 +1947,7 @@ function handleLocationAction(action) {
     const rost = fd ? cycleTurn(fd.date, today) : null;
     const turn = rost === 'D' && t < 990 ? 'Day' : rost === 'N' && t >= 720 ? 'Night' : t < 720 ? 'Day' : 'Night';
     // Arriving early is not signing on early: only a late arrival changes the sign-on time.
-    const late = t > STD[turn].on ? t - STD[turn].on : 0;
+    const late = t - STD[turn].on > GRACE ? t - STD[turn].on : 0;
     form = { ...newForm(today), turn, actualOn: late ? hm(t) : '', showTimes: !!late, pendingOff: true,
       prompt: `You arrived at ${hm(t)}. Check the turn and save to sign on${late ? ` (${late} min after ${hm(STD[turn].on)})` : ''}.` };
   } else {
@@ -1956,9 +1957,10 @@ function handleLocationAction(action) {
     const base = open || { ...newForm(t < 720 ? yesterday : today), turn: t < 720 ? 'Night' : 'Day' };
     const std = STD[base.turn];
     // Leaving after the end of the turn is a normal sign-off; leaving before it is an early sign-off.
-    let early = true;
-    if (base.turn === 'Day') early = t < std.off;
-    if (base.turn === 'Night') early = base.date === today ? t >= std.on : t < std.off;
+    // Minutes before the standard end of the turn, counted from the turn's own date.
+    const leftAt = (base.date === today ? 0 : 1440) + t;
+    const endAt = base.turn === 'Night' ? 1440 + std.off : std?.off;
+    const early = base.turn === 'Other' || endAt - leftAt > GRACE;
     const off = early ? hm(t) : '';
     form = { ...newForm(base.date), ...base, actualOn: base.actualOn || '', actualOff: off, showTimes: !!(base.actualOn || off), pendingOff: false,
       prompt: open ? `You left at ${hm(t)}. Save to sign off the ${base.turn} turn of ${fmtDayMon(base.date)}.`
