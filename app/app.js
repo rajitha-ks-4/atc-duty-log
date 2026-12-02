@@ -414,72 +414,86 @@ const dmy = (iso) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}`
 function claimSheets(r) {
   const e = S.employee;
   const t = r.claim.totals;
-  const pad = (rows, n, cols) => rows + Array.from({ length: Math.max(0, n) }, () => `<tr>${'<td>&nbsp;</td>'.repeat(cols)}</tr>`).join('');
-  const att = r.claim.rows.map((x) => `<tr><td>${fmtClaimDate(x.date)}</td><td>${fmtTime(x.from, { pad: false })}</td><td>${fmtTime(x.to, { pad: false })}</td><td class="n">${fmtDur(x.normalMin)}</td><td class="n">${fmtDur(x.extraMin)}</td><td>${esc(x.description)}</td></tr>`).join('');
-  const b = r.claim.sectionB.map((x) => `<tr><td>${fmtClaimDate(x.date)}</td><td>${fmtTime(x.from, { pad: false })}</td><td>${fmtTime(x.to, { pad: false })}</td><td class="n">${fmtDur(x.minutes)}</td><td></td><td>${esc(x.description)}</td></tr>`).join('');
+  const blanks = (n, cols) => Array.from({ length: Math.max(0, n) }, () => `<tr class="blank">${'<td>&nbsp;</td>'.repeat(cols)}</tr>`).join('');
+  const att = r.claim.rows.map((x) => `<tr><td>${fmtClaimDate(x.date)}</td><td>${fmtTime(x.from, { pad: false })}</td><td>${fmtTime(x.to, { pad: false })}</td><td>${fmtDur(x.normalMin)}</td><td>${fmtDur(x.extraMin)}</td><td>${esc(x.description)}</td></tr>`).join('');
+  const b = r.claim.sectionB.map((x) => `<tr><td>${fmtClaimDate(x.date)}</td><td>${fmtTime(x.from, { pad: false })}</td><td>${fmtTime(x.to, { pad: false })}</td><td>${fmtDur(x.minutes)}</td><td></td><td>${esc(x.description)}</td></tr>`).join('');
+  const cols = '<colgroup><col style="width:15%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:12%"><col></colgroup>';
+  const dots = (v = '') => `<span class="dots">${esc(v) || '&nbsp;'}</span>`;
   return `
   <article class="sheet portrait">
-    <h3 class="f-title">${esc(r.claim.title)}</h3>
-    <p class="f-meta"><span>Name: <b>${esc(e.name)}</b></span><span>EPF No: <b>${esc(e.epfNo)}</b></span></p>
-    <table class="f-table">
+    <header class="p1-head">
+      <p class="p1-title">Duty turns for the Month of <b>${monthLabel(r.month.start.slice(0, 7))}</b></p>
+      <p class="p1-name"><span>Name: ${esc(e.name)}</span><span>EPF No: ${esc(e.epfNo)}</span></p>
+    </header>
+    <table class="ft lined">
+      ${cols}
       <thead><tr><th>Date</th><th>From</th><th>To</th><th>Actual Normal Hours</th><th>Actual Extra Hours</th><th>Description</th></tr></thead>
-      <tbody>${pad(att, 26 - r.claim.rows.length, 6)}</tbody>
-      <tfoot><tr><td colspan="3"></td><td class="n"><b>${fmtDur(t.normalMin)}</b></td><td class="n"><b>${fmtDur(t.extraMin)}</b></td><td></td></tr></tfoot>
+      <tbody>${att}${blanks(40 - r.claim.rows.length, 6)}</tbody>
+      <tfoot><tr><td></td><td></td><td></td><td>${fmtDur(t.normalMin)}</td><td>${fmtDur(t.extraMin)}</td><td></td></tr></tfoot>
     </table>
-    <div class="f-sign right"><p>Attendance checked with the<br>Attendance register &amp; found Correct</p><p>Signature : ....................................</p><p>Date : ....................................</p></div>
+    <div class="p1-sign">
+      <p>Attendance checked with the<br>Attendance register &amp; found Correct</p>
+      <p class="sigrow"><span>Signature :</span>${dots()}</p>
+      <p class="sigrow"><span>Date :</span>${dots()}</p>
+    </div>
   </article>
   <article class="sheet portrait">
-    ${e.employer ? `<h3 class="f-title">${esc(e.employer)}</h3>` : ''}
-    <h3 class="f-title">OVERTIME CLAIM</h3>
-    <p class="f-meta end"><span>Date : <b>${longDate(r.month.end)}</b></span></p>
-    <div class="f-grid">
-      <span>Name : <b>${esc(e.name)}</b></span><span>Cost Center : <b>${esc(e.costCenter)}</b></span>
-      <span>Designation : <b>${esc(e.designation)}</b></span><span>Salary Scale : <b>${esc(e.salaryScale)}</b></span>
+    <header class="p2-head">
+      ${e.employer ? `<p class="u-title">${esc(e.employer)}</p>` : ''}
+      <p class="u-title">OVERTIME CLAIM</p>
+    </header>
+    <div class="p2-id">
+      <div class="kvs">
+        <span>Name</span><span>:</span><span>${esc(e.name)}</span>
+        <span>Designation</span><span>:</span><span>${esc(e.designation)}</span>
+      </div>
+      <div class="kvs">
+        <span>Date</span><span>:</span><span>${longDate(r.month.end)}</span>
+        <span>Cost Center</span><span>:</span><span>${esc(e.costCenter)}</span>
+        <span>Salary Scale</span><span>:</span><span>${esc(e.salaryScale)}</span>
+      </div>
     </div>
     <p>Rate of Overtime Rs. ……………… per hour.</p>
-    <h4>(A) PRIOR APPROVAL.</h4>
+    <h4 class="rule-h">(A) PRIOR APPROVAL.</h4>
     <p>Particulars of Overtime work : ${esc(e.otParticulars)}</p>
-    <p>From ${dmy(r.month.start)} to ${dmy(r.month.end)} no of hours/days required</p>
-    <p class="f-sig-line">Signature of Authorising Officer<br>Designation :<br>Date :</p>
-    <h4>(B) CLAIM <span class="spaced">EXTRA OVERTIME</span></h4>
-    <table class="f-table">
+    <p class="from-to">From <b>${dmy(r.month.start)}</b> to <b>${dmy(r.month.end)}</b> no of hours/days required</p>
+    <p>Signature of Authorising Officer</p>
+    <p class="sigrow"><span>Designation :</span>${dots()}</p>
+    <p class="sigrow"><span>Date :</span>${dots()}</p>
+    <h4 class="rule-h">(B) CLAIM <span class="spaced">EXTRA OVERTIME</span></h4>
+    <table class="ft lined">
+      ${cols}
       <thead><tr><th>Date</th><th>From</th><th>To</th><th>Actual No of Hours</th><th>No of Days Lieu Leave</th><th>Description</th></tr></thead>
-      <tbody>${pad(b, 8 - r.claim.sectionB.length, 6)}</tbody>
-      <tfoot><tr><td colspan="3"></td><td class="n"><b>${fmtDur(r.claim.sectionBTotalMin)}</b></td><td colspan="2"></td></tr></tfoot>
+      <tbody>${b}${blanks(16 - r.claim.sectionB.length, 6)}</tbody>
+      <tfoot><tr><td></td><td></td><td></td><td>${fmtDur(r.claim.sectionBTotalMin)}</td><td></td><td></td></tr></tfoot>
     </table>
     <p><b>APPROVED</b></p>
-    <div class="f-two"><span>Signature of Approving Officer</span><span>Signature of Claimant</span></div>
-    <div class="f-sum">
-      <dl>
-        <div><dt>No. of hrs to be worked for the month :</dt><dd>${fmtDur(t.requiredMin)}</dd></div>
-        <div><dt>No. of hrs worked in the month :</dt><dd>${fmtDur(t.workedMin)}</dd></div>
-        <div><dt>No. of hrs Excess from the roster :</dt><dd>${fmtDur(t.excessMin)}</dd></div>
-        <div><dt>No. of hrs from extra O/T :</dt><dd>${fmtDur(t.extraMin)}</dd></div>
-        <div><dt>Total number of O/T hrs claimed :</dt><dd><b>${fmtDur(t.totalOtMin)}</b></dd></div>
-      </dl>
-      <dl>
-        <div><dt>Weekends :</dt><dd>${t.weekends}</dd></div>
-        <div><dt>Public Holidays :</dt><dd>${t.publicHolidays}</dd></div>
-        <div><dt>Leave :</dt><dd>${fmtDays(t.leaveDays)}</dd></div>
-        <div><dt>Total :</dt><dd>${fmtDays(t.totalOffDays)}</dd></div>
-      </dl>
-    </div>
+    <div class="two-sigs"><span>Signature of Approving Officer</span><span>Signature of Claimant</span></div>
+    <table class="sumtab">
+      <tr><td>No. of hrs to be worked for the month :</td><td class="v">${fmtDur(t.requiredMin)}</td><td>Weekends :</td><td class="v">${t.weekends}</td></tr>
+      <tr><td>No. of hrs worked in the month :</td><td class="v">${fmtDur(t.workedMin)}</td><td>Public Holidays :</td><td class="v">${t.publicHolidays}</td></tr>
+      <tr><td>No. of hrs Excess from the roster :</td><td class="v">${fmtDur(t.excessMin)}</td><td>Leave :</td><td class="v">${fmtDays(t.leaveDays)}</td></tr>
+      <tr><td>No. of hrs from extra O/T :</td><td class="v">${fmtDur(t.extraMin)}</td><td>Total :</td><td class="v">${fmtDays(t.totalOffDays)}</td></tr>
+      <tr><td>Total number of O/T hrs claimed :</td><td class="v grand">${fmtDur(t.totalOtMin)}</td><td></td><td></td></tr>
+    </table>
     <p>Checked and found correct</p>
-    <p class="f-sig-line">Checking Officer</p>
+    <p class="sig-under">Checking Officer</p>
   </article>`;
 }
 
 function registerSheet(r) {
   const e = S.employee;
-  const rows = r.register.map((x) => `<tr><td>${fmtClaimDate(x.date)}</td><td>${esc(x.descriptionOfWork)}</td><td>${esc(x.reason)}</td><td>${esc(x.hoursText)}</td><td></td><td></td><td>${esc(x.commenced)}</td><td></td><td>${esc(x.ended)}</td><td class="n">${fmtDur(x.minutes)}</td><td></td><td></td></tr>`).join('');
-  const blanks = Array.from({ length: Math.max(0, 12 - r.register.length) }, () => `<tr>${'<td>&nbsp;</td>'.repeat(12)}</tr>`).join('');
+  const rows = r.register.map((x) => `<tr><td>${fmtClaimDate(x.date)}</td><td>${esc(x.descriptionOfWork)}</td><td>${esc(x.reason)}</td><td>${esc(x.hoursText)}</td><td></td><td></td><td>${esc(x.commenced)}</td><td></td><td>${esc(x.ended)}</td><td>${fmtDur(x.minutes)}</td><td></td><td></td></tr>`).join('');
+  const blanks = Array.from({ length: Math.max(0, 16 - r.register.length) }, () => `<tr class="blank">${'<td>&nbsp;</td>'.repeat(12)}</tr>`).join('');
+  const w = [8, 12, 11, 11, 6.5, 6.5, 7.5, 7, 7.5, 5.5, 7, 7];
   return `<article class="sheet landscape">
-    <h3 class="f-title">OVERTIME WORK REGISTER</h3>
-    <div class="f-grid reg">
-      <span>Name : <b>${esc(e.name)} (${esc(e.epfNo)})</b></span><span>Month : <b>${monthLabel(r.month.start.slice(0, 7))}</b></span>
-      <span></span><span>Designation : <b>${esc(e.designation)}</b></span>
+    <p class="u-title plain">OVERTIME WORK REGISTER</p>
+    <div class="reg-head">
+      <p><span>Name:</span> <b>${esc(e.name)} (${esc(e.epfNo)})</b></p>
+      <div><p><span>Month:</span> <b>${monthLabel(r.month.start.slice(0, 7))}</b></p><p><span>Designation:</span> <b>${esc(e.designation)}</b></p></div>
     </div>
-    <table class="f-table small">
+    <table class="ft grid">
+      <colgroup>${w.map((x) => `<col style="width:${x}%">`).join('')}</colgroup>
       <thead><tr><th>Date</th><th>Description of Work to be Done</th><th>Reasons for having to work Overtime</th><th>Hours During which Work is to be Done</th><th>Approved / Not Approved</th><th>Ints. of Approving Officer</th><th>Date and Time Work Commenced</th><th>Signature of Employee</th><th>Date and Time Work Ended</th><th>No. of hrs. Worked</th><th>Signature of Employee</th><th>Signature of Approving Officer</th></tr></thead>
       <tbody>${rows}${blanks}</tbody>
     </table>

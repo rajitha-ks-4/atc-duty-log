@@ -6,33 +6,32 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>ATC Duty Log</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="theme-color" content="#0f1a24">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<meta name="theme-color" content="#1f5fae">
 <style id="page-style">@page { size: A4 portrait; margin: 12mm; }</style>
 <style>
-/* Layout: one phone column of "flight progress strips"; strip colour = turn (buff Day, blue Night, grey Off). */
+/* Layout: one phone column of "flight progress strips"; strip colour = turn (amber Day, slate Night, grey Off).
+   Colours follow the PANS-OPS Designer app: grey neutrals, one blue accent, system fonts. */
 :root {
-  --bg: #e9eef2; --surface: #ffffff; --surface-2: #f4f7f9; --ink: #13202b; --muted: #5a6b79; --line: #d3dbe2;
-  --accent: #b77900; --accent-ink: #ffffff; --accent-soft: #fbefd2;
-  --day: #e8c46a; --night: #6f9fd8; --off: #c3ccd4; --other: #a98bd0;
-  --ok: #1d7f47; --ok-soft: #dff3e7; --bad: #b8322a; --bad-soft: #fbe3e1;
-  --f-display: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
-  --f-body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  --r: 10px;
+  --bg: #f3f4f6; --surface: #ffffff; --surface-2: #eef1f5; --ink: #1c2430; --muted: #5f6b7a; --line: #d9dee5;
+  --accent: #1f5fae; --accent-ink: #ffffff; --accent-soft: #e3ecf8;
+  --day: #e3b552; --night: #8c98c9; --off: #c9cfd7; --other: #b39ad6;
+  --ok: #1d7a46; --ok-soft: #e2f3e8; --bad: #c0392b; --bad-soft: #fbe5e2; --warn-bg: #fff6e0; --warn-ink: #7a5200;
+  --f-display: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --f-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --f-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --r: 8px;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #0c141b; --surface: #142029; --surface-2: #1a2833; --ink: #e5edf3; --muted: #93a5b4;
-  --line: #263643; --accent: #f2b33d; --accent-ink: #1b1300; --accent-soft: #3a2c10;
-  --day: #b8903a; --night: #3f6fa8; --off: #4a5866; --other: #7c62a3;
-  --ok: #5fcf8e; --ok-soft: #12301f; --bad: #ff7b70; --bad-soft: #3a1714; color-scheme: dark;
+  --bg: #11151b; --surface: #1a2029; --surface-2: #212934; --ink: #e3e8ee; --muted: #9aa5b4;
+  --line: #2c3440; --accent: #5b9be6; --accent-ink: #0d1117; --accent-soft: #1c2c42;
+  --day: #a5843a; --night: #4f5c8f; --off: #3a4350; --other: #6f5a96;
+  --ok: #4cc382; --ok-soft: #15301f; --bad: #ef6b5b; --bad-soft: #3a1915; --warn-bg: #3a2e12; --warn-ink: #f3cd78; color-scheme: dark;
 } }
 :root[data-theme="dark"] {
-  --bg: #0c141b; --surface: #142029; --surface-2: #1a2833; --ink: #e5edf3; --muted: #93a5b4;
-  --line: #263643; --accent: #f2b33d; --accent-ink: #1b1300; --accent-soft: #3a2c10;
-  --day: #b8903a; --night: #3f6fa8; --off: #4a5866; --other: #7c62a3;
-  --ok: #5fcf8e; --ok-soft: #12301f; --bad: #ff7b70; --bad-soft: #3a1714; color-scheme: dark;
+  --bg: #11151b; --surface: #1a2029; --surface-2: #212934; --ink: #e3e8ee; --muted: #9aa5b4;
+  --line: #2c3440; --accent: #5b9be6; --accent-ink: #0d1117; --accent-soft: #1c2c42;
+  --day: #a5843a; --night: #4f5c8f; --off: #3a4350; --other: #6f5a96;
+  --ok: #4cc382; --ok-soft: #15301f; --bad: #ef6b5b; --bad-soft: #3a1915; --warn-bg: #3a2e12; --warn-ink: #f3cd78; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body { background: var(--bg); color: var(--ink); font: 16px/1.45 var(--f-body); margin: 0; }
@@ -48,10 +47,12 @@ h2 { font-size: 1.25rem; font-weight: 600; }
 .topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line);
   padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 .topbar-in { max-width: 640px; margin: 0 auto; display: flex; align-items: center; gap: 8px; }
-.brand { white-space: nowrap; font-family: var(--f-display); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: .8rem; color: var(--muted); margin-right: auto; display: flex; gap: 8px; align-items: center; }
-.brand i { font-style: normal; background: var(--accent-soft); color: var(--accent); border-radius: 4px; padding: 1px 6px; letter-spacing: .04em; }
+.brand { white-space: nowrap; min-width: 0; overflow: hidden; font-family: var(--f-display); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: .8rem; color: var(--muted); margin-right: auto; display: flex; gap: 8px; align-items: center; }
+.brand i { font-style: normal; background: var(--warn-bg); color: var(--warn-ink); border-radius: 4px; padding: 1px 6px; letter-spacing: .04em; }
 .month-nav { display: flex; align-items: center; gap: 2px; }
-.month-nav h1 { font-size: 1.15rem; font-weight: 600; min-width: 8.5em; text-align: center; }
+.month-nav { flex: none; }
+.month-nav h1 { font-size: 1.05rem; font-weight: 600; min-width: 8.2em; text-align: center; white-space: nowrap; }
+@media (max-width: 400px) { .brand-word { display: none; } }
 .icon-btn { border: 0; background: transparent; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 1.3rem; line-height: 1; color: var(--muted); flex: none; }
 .icon-btn:hover { background: var(--surface-2); color: var(--ink); }
 .icon-btn.sm { width: 32px; height: 32px; font-size: 1.1rem; }
@@ -62,7 +63,7 @@ main { max-width: 640px; margin: 0 auto; padding-block: 16px 110px; padding-left
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 380px) { .row2 { grid-template-columns: 1fr; } }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.field > span { font-family: var(--f-display); font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.field > span { font-size: .75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 input, select { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
 input[type="time"], input[type="date"] { font-family: var(--f-mono); }
 .hint { margin: 0; font-size: .88rem; color: var(--muted); }
@@ -74,7 +75,7 @@ input[type="time"], input[type="date"] { font-family: var(--f-mono); }
 .check { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); font-size: .92rem; min-height: 1em; }
 .check:empty { display: none; }
 .check.roster { background: var(--ok-soft); color: var(--ok); }
-.check.extra { background: var(--accent-soft); color: var(--ink); }
+.check.extra { background: var(--warn-bg); color: var(--warn-ink); }
 .check.bad { background: var(--bad-soft); color: var(--bad); }
 .actions { display: flex; gap: 8px; justify-content: flex-end; }
 .actions.wrap { flex-wrap: wrap; }
@@ -102,11 +103,11 @@ input[type="time"], input[type="date"] { font-family: var(--f-mono); }
 .s-body, .d-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .s-turn { font-weight: 600; }
 .s-hrs, .d-hrs { font-weight: 500; text-align: right; display: flex; flex-direction: column; gap: 2px; align-items: flex-end; }
-.d-hrs .ot { color: var(--accent); font-size: .85rem; }
+.d-hrs .ot { color: var(--warn-ink); font-size: .85rem; }
 .d-hrs .lv { color: var(--muted); font-size: .85rem; }
 .tag { font-style: normal; font-size: .72rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; border-radius: 4px; padding: 1px 6px; vertical-align: 2px; }
 .tag-roster { background: var(--ok-soft); color: var(--ok); }
-.tag-extra { background: var(--accent-soft); color: var(--accent); }
+.tag-extra { background: var(--warn-bg); color: var(--warn-ink); }
 .del-confirm { display: flex; gap: 6px; align-items: center; padding-right: 8px; }
 .strip > .icon-btn { align-self: center; margin-right: 4px; }
 .d-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -125,7 +126,8 @@ input[type="time"], input[type="date"] { font-family: var(--f-mono); }
 .sum-item b { font-family: var(--f-display); font-size: 1.4rem; font-weight: 700; }
 .sum-item span { font-size: .8rem; color: var(--muted); line-height: 1.2; }
 .sum-item.ok b { color: var(--ok); } .sum-item.bad b { color: var(--bad); }
-.banner { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); font-size: .92rem; }
+.banner { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-ink); font-size: .92rem; }
+.banner .link { color: inherit; }
 .banner.bad { background: var(--bad-soft); }
 .warnings { margin: 0; padding: 10px 12px 10px 28px; background: var(--bad-soft); color: var(--bad); border-radius: 8px; font-size: .9rem; }
 
@@ -154,39 +156,58 @@ input[type="time"], input[type="date"] { font-family: var(--f-mono); }
 .tab-ico { display: grid; place-items: center; width: 52px; height: 30px; border-radius: 99px; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 7; background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 99px; font-size: .92rem; max-width: calc(100% - 32px); }
 
-/* paper forms: on screen as scaled previews, in print as real A4 */
+/* paper forms: on screen as scaled previews, in print as real A4. Modelled on the January 2026 export. */
 .sheet-scroll { overflow-x: auto; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface-2); padding: 12px; }
 .sheet-wrap { display: flex; flex-direction: column; gap: 12px; width: max-content; }
-.sheet { background: #fff; color: #000; font: 11px/1.35 Arial, Helvetica, sans-serif; padding: 14mm 12mm; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
-.sheet.portrait { width: 186mm; }
-.sheet.landscape { width: 273mm; }
-.sheet .f-title { font: 700 14px Arial, Helvetica, sans-serif; text-align: center; margin: 0 0 6px; }
-.sheet h4 { font: 700 12px Arial, Helvetica, sans-serif; margin: 10px 0 4px; }
-.sheet p { margin: 4px 0; }
-.f-meta { display: flex; justify-content: space-between; gap: 16px; }
-.f-meta.end { justify-content: flex-end; }
-.f-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 2px 16px; margin: 6px 0; }
-.f-table { width: 100%; border-collapse: collapse; margin: 6px 0; }
-.f-table th, .f-table td { border: 1px solid #000; padding: 2px 5px; vertical-align: top; text-align: left; }
-.f-table th { font-weight: 700; background: #eee; font-size: 10px; }
-.f-table td.n { text-align: right; font-variant-numeric: tabular-nums; }
-.f-table tfoot td { border-left: 0; border-right: 0; border-bottom: 0; }
-.f-table.small th, .f-table.small td { font-size: 9.5px; }
-.f-sign.right { margin-left: 55%; margin-top: 10px; }
-.f-sig-line { margin-top: 18px !important; }
-.f-two { display: flex; justify-content: space-between; margin: 26px 0 10px; }
-.f-sum { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; margin: 8px 0; }
-.f-sum dl { margin: 0; }
-.f-sum dl > div { display: flex; justify-content: space-between; gap: 8px; }
-.f-sum dd { margin: 0; font-variant-numeric: tabular-nums; }
-.spaced { letter-spacing: .3em; margin-left: 2em; }
+.sheet { background: #fff; color: #000; font: 10.5pt/1.3 "Gill Sans", "Gill Sans MT", "Gill Sans Nova", Calibri, "Trebuchet MS", sans-serif; padding: 12mm; box-shadow: 0 1px 3px rgba(0,0,0,.25); display: flex; flex-direction: column; }
+.sheet.portrait { width: 210mm; min-height: 297mm; }
+.sheet.landscape { width: 297mm; min-height: 210mm; }
+.sheet p { margin: 3px 0; }
+.sheet h4 { font-size: 10.5pt; margin: 0; }
+.p1-head { display: flex; flex-direction: column; align-items: flex-end; margin-bottom: 6px; }
+.p1-title { margin-right: 22%; }
+.p1-name { display: flex; justify-content: space-between; width: 100%; padding: 0 22% 0 9%; }
+.ft { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10pt; }
+.ft th, .ft td { text-align: center; padding: 0 4px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; }
+.ft th { font-weight: 400; border: 1px solid #000; padding: 3px 4px; vertical-align: middle; }
+.ft td { white-space: nowrap; }
+.ft.lined { border: 1px solid #000; }
+.ft.lined td { border-left: 1px solid #000; border-right: 1px solid #000; height: 1.35em; }
+.ft.lined tbody tr:first-child td { padding-top: 2px; }
+.ft.lined tfoot td { border-top: 1px solid #000; font-weight: 700; height: 1.6em; }
+.ft.grid { border: 1px solid #000; font-size: 9pt; }
+.ft.grid td { border: 1px solid #000; height: 2.15em; white-space: normal; }
+.ft.grid th { font-weight: 700; font-size: 9pt; }
+.p1-sign { margin: 18px 0 0 50%; }
+.sigrow { display: flex; gap: 12px; align-items: flex-end; }
+.sigrow > span:first-child { min-width: 6.5em; }
+.dots { flex: 1; max-width: 55mm; border-bottom: 1px dotted #000; min-height: 1.1em; }
+.u-title { text-align: center; font-weight: 700; text-decoration: underline; margin: 0 !important; }
+.u-title.plain { text-decoration: none; margin-bottom: 10px !important; }
+.p2-head { margin-bottom: 4px; }
+.p2-id { display: grid; grid-template-columns: 1.5fr 1fr; gap: 0 12px; }
+.kvs { display: grid; grid-template-columns: auto auto 1fr; gap: 1px 8px; align-content: start; }
+.kvs > span:nth-child(3n+1) { min-width: 5.5em; }
+.rule-h { text-decoration: underline; border-bottom: 1px solid #000; padding-bottom: 2px; margin: 12px 0 6px !important; }
+.spaced { letter-spacing: .45em; margin-left: 5em; text-decoration: none; display: inline-block; }
+.from-to b { font-size: 8.5pt; border-bottom: 1px dotted #000; padding: 0 1.5em; margin: 0 .8em; }
+.two-sigs { display: flex; justify-content: space-between; margin: 26px 0 10px; }
+.two-sigs span { border-top: 1px dotted #000; padding: 2px 2em 0; }
+.sumtab { border-collapse: collapse; font-size: 9.5pt; margin: 6px 0 10px; width: 100%; }
+.sumtab td { padding: 1px 6px; }
+.sumtab td.v { text-align: right; border-bottom: 1px solid #999; width: 16%; font-variant-numeric: tabular-nums; }
+.sumtab td:nth-child(3) { padding-left: 14px; width: 18%; }
+.sumtab td.grand { font-weight: 700; border-bottom: 3px double #000; }
+.sig-under { margin-top: 26px !important; border-top: 1px dotted #000; width: 55mm; padding-top: 2px; }
+.reg-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; font-size: 9.5pt; }
+.reg-head p span { display: inline-block; min-width: 4.5em; }
 #print-root { display: none; }
 
 @media print {
   body { background: #fff; }
   body::before, .topbar, main, .tabs, .toast { display: none !important; }
   #print-root { display: block; }
-  #print-root .sheet { box-shadow: none; padding: 0; width: auto; break-after: page; }
+  #print-root .sheet { box-shadow: none; padding: 0; width: auto; min-height: 0; break-after: page; }
   #print-root .sheet:last-child { break-after: auto; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
@@ -196,7 +217,7 @@ input[type="time"], input[type="date"] { font-family: var(--f-mono); }
 <body>
 <header class="topbar">
   <div class="topbar-in">
-    <span class="brand">Duty Log <i id="sample-flag" hidden>Example</i></span>
+    <span class="brand"><span class="brand-word">Duty Log</span> <i id="sample-flag" hidden>Example</i></span>
     <nav class="month-nav" aria-label="Month">
       <button class="icon-btn" id="prev-month" aria-label="Previous month">‹</button>
       <h1 id="month-label">Month</h1>
@@ -1186,72 +1207,86 @@ const dmy = (iso) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}`
 function claimSheets(r) {
   const e = S.employee;
   const t = r.claim.totals;
-  const pad = (rows, n, cols) => rows + Array.from({ length: Math.max(0, n) }, () => `<tr>${'<td>&nbsp;</td>'.repeat(cols)}</tr>`).join('');
-  const att = r.claim.rows.map((x) => `<tr><td>${fmtClaimDate(x.date)}</td><td>${fmtTime(x.from, { pad: false })}</td><td>${fmtTime(x.to, { pad: false })}</td><td class="n">${fmtDur(x.normalMin)}</td><td class="n">${fmtDur(x.extraMin)}</td><td>${esc(x.description)}</td></tr>`).join('');
-  const b = r.claim.sectionB.map((x) => `<tr><td>${fmtClaimDate(x.date)}</td><td>${fmtTime(x.from, { pad: false })}</td><td>${fmtTime(x.to, { pad: false })}</td><td class="n">${fmtDur(x.minutes)}</td><td></td><td>${esc(x.description)}</td></tr>`).join('');
+  const blanks = (n, cols) => Array.from({ length: Math.max(0, n) }, () => `<tr class="blank">${'<td>&nbsp;</td>'.repeat(cols)}</tr>`).join('');
+  const att = r.claim.rows.map((x) => `<tr><td>${fmtClaimDate(x.date)}</td><td>${fmtTime(x.from, { pad: false })}</td><td>${fmtTime(x.to, { pad: false })}</td><td>${fmtDur(x.normalMin)}</td><td>${fmtDur(x.extraMin)}</td><td>${esc(x.description)}</td></tr>`).join('');
+  const b = r.claim.sectionB.map((x) => `<tr><td>${fmtClaimDate(x.date)}</td><td>${fmtTime(x.from, { pad: false })}</td><td>${fmtTime(x.to, { pad: false })}</td><td>${fmtDur(x.minutes)}</td><td></td><td>${esc(x.description)}</td></tr>`).join('');
+  const cols = '<colgroup><col style="width:15%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:12%"><col></colgroup>';
+  const dots = (v = '') => `<span class="dots">${esc(v) || '&nbsp;'}</span>`;
   return `
   <article class="sheet portrait">
-    <h3 class="f-title">${esc(r.claim.title)}</h3>
-    <p class="f-meta"><span>Name: <b>${esc(e.name)}</b></span><span>EPF No: <b>${esc(e.epfNo)}</b></span></p>
-    <table class="f-table">
+    <header class="p1-head">
+      <p class="p1-title">Duty turns for the Month of <b>${monthLabel(r.month.start.slice(0, 7))}</b></p>
+      <p class="p1-name"><span>Name: ${esc(e.name)}</span><span>EPF No: ${esc(e.epfNo)}</span></p>
+    </header>
+    <table class="ft lined">
+      ${cols}
       <thead><tr><th>Date</th><th>From</th><th>To</th><th>Actual Normal Hours</th><th>Actual Extra Hours</th><th>Description</th></tr></thead>
-      <tbody>${pad(att, 26 - r.claim.rows.length, 6)}</tbody>
-      <tfoot><tr><td colspan="3"></td><td class="n"><b>${fmtDur(t.normalMin)}</b></td><td class="n"><b>${fmtDur(t.extraMin)}</b></td><td></td></tr></tfoot>
+      <tbody>${att}${blanks(40 - r.claim.rows.length, 6)}</tbody>
+      <tfoot><tr><td></td><td></td><td></td><td>${fmtDur(t.normalMin)}</td><td>${fmtDur(t.extraMin)}</td><td></td></tr></tfoot>
     </table>
-    <div class="f-sign right"><p>Attendance checked with the<br>Attendance register &amp; found Correct</p><p>Signature : ....................................</p><p>Date : ....................................</p></div>
+    <div class="p1-sign">
+      <p>Attendance checked with the<br>Attendance register &amp; found Correct</p>
+      <p class="sigrow"><span>Signature :</span>${dots()}</p>
+      <p class="sigrow"><span>Date :</span>${dots()}</p>
+    </div>
   </article>
   <article class="sheet portrait">
-    ${e.employer ? `<h3 class="f-title">${esc(e.employer)}</h3>` : ''}
-    <h3 class="f-title">OVERTIME CLAIM</h3>
-    <p class="f-meta end"><span>Date : <b>${longDate(r.month.end)}</b></span></p>
-    <div class="f-grid">
-      <span>Name : <b>${esc(e.name)}</b></span><span>Cost Center : <b>${esc(e.costCenter)}</b></span>
-      <span>Designation : <b>${esc(e.designation)}</b></span><span>Salary Scale : <b>${esc(e.salaryScale)}</b></span>
+    <header class="p2-head">
+      ${e.employer ? `<p class="u-title">${esc(e.employer)}</p>` : ''}
+      <p class="u-title">OVERTIME CLAIM</p>
+    </header>
+    <div class="p2-id">
+      <div class="kvs">
+        <span>Name</span><span>:</span><span>${esc(e.name)}</span>
+        <span>Designation</span><span>:</span><span>${esc(e.designation)}</span>
+      </div>
+      <div class="kvs">
+        <span>Date</span><span>:</span><span>${longDate(r.month.end)}</span>
+        <span>Cost Center</span><span>:</span><span>${esc(e.costCenter)}</span>
+        <span>Salary Scale</span><span>:</span><span>${esc(e.salaryScale)}</span>
+      </div>
     </div>
     <p>Rate of Overtime Rs. ……………… per hour.</p>
-    <h4>(A) PRIOR APPROVAL.</h4>
+    <h4 class="rule-h">(A) PRIOR APPROVAL.</h4>
     <p>Particulars of Overtime work : ${esc(e.otParticulars)}</p>
-    <p>From ${dmy(r.month.start)} to ${dmy(r.month.end)} no of hours/days required</p>
-    <p class="f-sig-line">Signature of Authorising Officer<br>Designation :<br>Date :</p>
-    <h4>(B) CLAIM <span class="spaced">EXTRA OVERTIME</span></h4>
-    <table class="f-table">
+    <p class="from-to">From <b>${dmy(r.month.start)}</b> to <b>${dmy(r.month.end)}</b> no of hours/days required</p>
+    <p>Signature of Authorising Officer</p>
+    <p class="sigrow"><span>Designation :</span>${dots()}</p>
+    <p class="sigrow"><span>Date :</span>${dots()}</p>
+    <h4 class="rule-h">(B) CLAIM <span class="spaced">EXTRA OVERTIME</span></h4>
+    <table class="ft lined">
+      ${cols}
       <thead><tr><th>Date</th><th>From</th><th>To</th><th>Actual No of Hours</th><th>No of Days Lieu Leave</th><th>Description</th></tr></thead>
-      <tbody>${pad(b, 8 - r.claim.sectionB.length, 6)}</tbody>
-      <tfoot><tr><td colspan="3"></td><td class="n"><b>${fmtDur(r.claim.sectionBTotalMin)}</b></td><td colspan="2"></td></tr></tfoot>
+      <tbody>${b}${blanks(16 - r.claim.sectionB.length, 6)}</tbody>
+      <tfoot><tr><td></td><td></td><td></td><td>${fmtDur(r.claim.sectionBTotalMin)}</td><td></td><td></td></tr></tfoot>
     </table>
     <p><b>APPROVED</b></p>
-    <div class="f-two"><span>Signature of Approving Officer</span><span>Signature of Claimant</span></div>
-    <div class="f-sum">
-      <dl>
-        <div><dt>No. of hrs to be worked for the month :</dt><dd>${fmtDur(t.requiredMin)}</dd></div>
-        <div><dt>No. of hrs worked in the month :</dt><dd>${fmtDur(t.workedMin)}</dd></div>
-        <div><dt>No. of hrs Excess from the roster :</dt><dd>${fmtDur(t.excessMin)}</dd></div>
-        <div><dt>No. of hrs from extra O/T :</dt><dd>${fmtDur(t.extraMin)}</dd></div>
-        <div><dt>Total number of O/T hrs claimed :</dt><dd><b>${fmtDur(t.totalOtMin)}</b></dd></div>
-      </dl>
-      <dl>
-        <div><dt>Weekends :</dt><dd>${t.weekends}</dd></div>
-        <div><dt>Public Holidays :</dt><dd>${t.publicHolidays}</dd></div>
-        <div><dt>Leave :</dt><dd>${fmtDays(t.leaveDays)}</dd></div>
-        <div><dt>Total :</dt><dd>${fmtDays(t.totalOffDays)}</dd></div>
-      </dl>
-    </div>
+    <div class="two-sigs"><span>Signature of Approving Officer</span><span>Signature of Claimant</span></div>
+    <table class="sumtab">
+      <tr><td>No. of hrs to be worked for the month :</td><td class="v">${fmtDur(t.requiredMin)}</td><td>Weekends :</td><td class="v">${t.weekends}</td></tr>
+      <tr><td>No. of hrs worked in the month :</td><td class="v">${fmtDur(t.workedMin)}</td><td>Public Holidays :</td><td class="v">${t.publicHolidays}</td></tr>
+      <tr><td>No. of hrs Excess from the roster :</td><td class="v">${fmtDur(t.excessMin)}</td><td>Leave :</td><td class="v">${fmtDays(t.leaveDays)}</td></tr>
+      <tr><td>No. of hrs from extra O/T :</td><td class="v">${fmtDur(t.extraMin)}</td><td>Total :</td><td class="v">${fmtDays(t.totalOffDays)}</td></tr>
+      <tr><td>Total number of O/T hrs claimed :</td><td class="v grand">${fmtDur(t.totalOtMin)}</td><td></td><td></td></tr>
+    </table>
     <p>Checked and found correct</p>
-    <p class="f-sig-line">Checking Officer</p>
+    <p class="sig-under">Checking Officer</p>
   </article>`;
 }
 
 function registerSheet(r) {
   const e = S.employee;
-  const rows = r.register.map((x) => `<tr><td>${fmtClaimDate(x.date)}</td><td>${esc(x.descriptionOfWork)}</td><td>${esc(x.reason)}</td><td>${esc(x.hoursText)}</td><td></td><td></td><td>${esc(x.commenced)}</td><td></td><td>${esc(x.ended)}</td><td class="n">${fmtDur(x.minutes)}</td><td></td><td></td></tr>`).join('');
-  const blanks = Array.from({ length: Math.max(0, 12 - r.register.length) }, () => `<tr>${'<td>&nbsp;</td>'.repeat(12)}</tr>`).join('');
+  const rows = r.register.map((x) => `<tr><td>${fmtClaimDate(x.date)}</td><td>${esc(x.descriptionOfWork)}</td><td>${esc(x.reason)}</td><td>${esc(x.hoursText)}</td><td></td><td></td><td>${esc(x.commenced)}</td><td></td><td>${esc(x.ended)}</td><td>${fmtDur(x.minutes)}</td><td></td><td></td></tr>`).join('');
+  const blanks = Array.from({ length: Math.max(0, 16 - r.register.length) }, () => `<tr class="blank">${'<td>&nbsp;</td>'.repeat(12)}</tr>`).join('');
+  const w = [8, 12, 11, 11, 6.5, 6.5, 7.5, 7, 7.5, 5.5, 7, 7];
   return `<article class="sheet landscape">
-    <h3 class="f-title">OVERTIME WORK REGISTER</h3>
-    <div class="f-grid reg">
-      <span>Name : <b>${esc(e.name)} (${esc(e.epfNo)})</b></span><span>Month : <b>${monthLabel(r.month.start.slice(0, 7))}</b></span>
-      <span></span><span>Designation : <b>${esc(e.designation)}</b></span>
+    <p class="u-title plain">OVERTIME WORK REGISTER</p>
+    <div class="reg-head">
+      <p><span>Name:</span> <b>${esc(e.name)} (${esc(e.epfNo)})</b></p>
+      <div><p><span>Month:</span> <b>${monthLabel(r.month.start.slice(0, 7))}</b></p><p><span>Designation:</span> <b>${esc(e.designation)}</b></p></div>
     </div>
-    <table class="f-table small">
+    <table class="ft grid">
+      <colgroup>${w.map((x) => `<col style="width:${x}%">`).join('')}</colgroup>
       <thead><tr><th>Date</th><th>Description of Work to be Done</th><th>Reasons for having to work Overtime</th><th>Hours During which Work is to be Done</th><th>Approved / Not Approved</th><th>Ints. of Approving Officer</th><th>Date and Time Work Commenced</th><th>Signature of Employee</th><th>Date and Time Work Ended</th><th>No. of hrs. Worked</th><th>Signature of Employee</th><th>Signature of Approving Officer</th></tr></thead>
       <tbody>${rows}${blanks}</tbody>
     </table>
